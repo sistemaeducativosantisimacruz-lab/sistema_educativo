@@ -44,13 +44,18 @@ class EntrevistaImportService
         $spreadsheet = IOFactory::load($file->getRealPath());
         $datos = $this->extraerDiccionarioDeFicha($spreadsheet);
 
-        // Validar campo mínimo requerido: DNI del estudiante
-        $dniEstudiante = preg_replace('/\D/', '', $datos['est_dni'] ?? '');
+        // Validar si es una plantilla vacía sin datos de estudiante
+        $dniEstudiante = preg_replace('/\D/', '', (string)($datos['est_dni'] ?? ''));
+        $nombreCompleto = trim((string)($datos['est_nombres'] ?? ''));
+
+        if (empty($dniEstudiante) && empty($nombreCompleto)) {
+            throw new \Exception("La ficha está vacía o sin completar (no contiene D.N.I. ni nombres del estudiante).");
+        }
+
         if (strlen($dniEstudiante) < 8) {
             throw new \Exception("La ficha no contiene un D.N.I. de estudiante válido (se encontraron menos de 8 dígitos).");
         }
 
-        $nombreCompleto = trim($datos['est_nombres'] ?? '');
         if (empty($nombreCompleto)) {
             throw new \Exception("El nombre y apellidos del estudiante es obligatorio en la ficha.");
         }
@@ -65,7 +70,7 @@ class EntrevistaImportService
         $fechaEntrevista = $this->parsearFecha($datos['fecha_entrevista'] ?? null) ?? now()->toDateString();
 
         // Determinar grado y nivel
-        $gradoPostula = trim($datos['grado'] ?? '');
+        $gradoPostula = trim((string)($datos['grado'] ?? ''));
         $esSecundaria = (stripos($gradoPostula, 'secundaria') !== false) || isset($datos['sacramento_confirmacion']);
 
         if ($esSecundaria && !str_contains(strtolower($gradoPostula), 'secundaria')) {
@@ -77,7 +82,7 @@ class EntrevistaImportService
         $nivel = $esSecundaria ? 'secundaria' : 'primaria';
 
         // Conformidad
-        $conformidadRaw = strtoupper(trim($datos['conformidad'] ?? 'CONFORME'));
+        $conformidadRaw = strtoupper(trim((string)($datos['conformidad'] ?? 'CONFORME')));
         $resultadoConformidad = (str_contains($conformidadRaw, 'NO')) ? 'NO CONFORME' : 'CONFORME';
 
         // Recopilar respuestas completas del cuestionario (excluyendo datos básicos de personas)
@@ -103,32 +108,32 @@ class EntrevistaImportService
                 'estudiante_apellido_paterno' => mb_strtoupper($paterno),
                 'estudiante_apellido_materno' => mb_strtoupper($materno),
                 'estudiante_fecha_nacimiento' => $fechaNacimiento,
-                'colegio_procedencia' => $datos['colegio_inicial'] ?? ($datos['vive_con'] ?? null),
+                'colegio_procedencia' => $datos['colegio_procedencia'] ?? ($datos['colegio_inicial'] ?? null),
                 
                 // Padre
-                'padre_dni' => preg_replace('/\D/', '', $datos['padre_dni'] ?? '') ?: null,
-                'padre_nombres' => mb_strtoupper(trim($datos['padre_nombres'] ?? '')),
-                'padre_telefono' => trim($datos['padre_telefono'] ?? ''),
-                'padre_ocupacion' => mb_strtoupper(trim($datos['padre_ocupacion'] ?? '')),
-                'padre_grado_estudios' => trim($datos['padre_grado_estudios'] ?? ''),
-                'padre_domicilio' => trim($datos['padre_domicilio'] ?? ''),
+                'padre_dni' => preg_replace('/\D/', '', (string)($datos['padre_dni'] ?? '')) ?: null,
+                'padre_nombres' => mb_strtoupper(trim((string)($datos['padre_nombres'] ?? ''))),
+                'padre_telefono' => trim((string)($datos['padre_telefono'] ?? '')),
+                'padre_ocupacion' => mb_strtoupper(trim((string)($datos['padre_ocupacion'] ?? ''))),
+                'padre_grado_estudios' => trim((string)($datos['padre_grado_estudios'] ?? '')),
+                'padre_domicilio' => trim((string)($datos['padre_domicilio'] ?? '')),
 
                 // Madre
-                'madre_dni' => preg_replace('/\D/', '', $datos['madre_dni'] ?? '') ?: null,
-                'madre_nombres' => mb_strtoupper(trim($datos['madre_nombres'] ?? '')),
-                'madre_telefono' => trim($datos['madre_telefono'] ?? ''),
-                'madre_ocupacion' => mb_strtoupper(trim($datos['madre_ocupacion'] ?? '')),
-                'madre_grado_estudios' => trim($datos['madre_grado_estudios'] ?? ''),
-                'madre_domicilio' => trim($datos['madre_domicilio'] ?? ''),
+                'madre_dni' => preg_replace('/\D/', '', (string)($datos['madre_dni'] ?? '')) ?: null,
+                'madre_nombres' => mb_strtoupper(trim((string)($datos['madre_nombres'] ?? ''))),
+                'madre_telefono' => trim((string)($datos['madre_telefono'] ?? '')),
+                'madre_ocupacion' => mb_strtoupper(trim((string)($datos['madre_ocupacion'] ?? ''))),
+                'madre_grado_estudios' => trim((string)($datos['madre_grado_estudios'] ?? '')),
+                'madre_domicilio' => trim((string)($datos['madre_domicilio'] ?? '')),
 
                 // Apoderado
-                'apoderado_dni' => preg_replace('/\D/', '', $datos['apoderado_dni'] ?? '') ?: null,
-                'apoderado_nombres' => mb_strtoupper(trim($datos['apoderado_nombres'] ?? '')),
-                'apoderado_telefono' => trim($datos['apoderado_telefono'] ?? ''),
-                'apoderado_ocupacion' => mb_strtoupper(trim($datos['apoderado_ocupacion'] ?? '')),
-                'apoderado_grado_estudios' => trim($datos['apoderado_grado_estudios'] ?? ''),
-                'apoderado_domicilio' => trim($datos['apoderado_domicilio'] ?? ''),
-                'apoderado_parentesco' => mb_strtoupper(trim($datos['patria_potestad'] ?? 'APODERADO')),
+                'apoderado_dni' => preg_replace('/\D/', '', (string)($datos['apoderado_dni'] ?? '')) ?: null,
+                'apoderado_nombres' => mb_strtoupper(trim((string)($datos['apoderado_nombres'] ?? ''))),
+                'apoderado_telefono' => trim((string)($datos['apoderado_telefono'] ?? '')),
+                'apoderado_ocupacion' => mb_strtoupper(trim((string)($datos['apoderado_ocupacion'] ?? ''))),
+                'apoderado_grado_estudios' => trim((string)($datos['apoderado_grado_estudios'] ?? '')),
+                'apoderado_domicilio' => trim((string)($datos['apoderado_domicilio'] ?? '')),
+                'apoderado_parentesco' => mb_strtoupper(trim((string)($datos['patria_potestad'] ?? 'APODERADO'))),
 
                 'respuestas_cuestionario' => $cuestionario,
                 'docente_entrevistador_id' => $docenteId,
@@ -292,62 +297,77 @@ class EntrevistaImportService
 
     /**
      * Extrae el diccionario [codigo => respuesta] del libro de Excel.
-     * Soporta lectura directa por número de fila de la hoja «Ficha» (tanto Primaria como Secundaria),
-     * hoja de exportación horizontal, y columna F de archivos de trabajo.
+     * Prioriza la lectura directa de la hoja «Exportación» (donde Fila 1 = Códigos de campos y Fila 2 = Respuestas).
+     * Soporta fallback por número de fila de la hoja «Ficha» (tanto Primaria como Secundaria),
+     * y columna F de archivos de trabajo.
      */
     protected function extraerDiccionarioDeFicha(Spreadsheet $spreadsheet): array
     {
         $diccionario = [];
 
-        // Estrategia 1: Lectura directa de la hoja «Ficha» por número de fila según nivel
-        $sheetFicha = $spreadsheet->getSheetByName('Ficha') ?? $spreadsheet->getActiveSheet();
-        if ($sheetFicha) {
-            $posibleDni = preg_replace('/\D/', '', (string)$sheetFicha->getCell('C11')->getValue());
-            $posibleNombre = trim((string)$sheetFicha->getCell('C9')->getValue());
-
-            if (strlen($posibleDni) >= 8 || !empty($posibleNombre)) {
-                // Detectar si la ficha corresponde a secundaria
-                $textoEncabezado = (string)$sheetFicha->getCell('A1')->getValue() . ' ' . (string)$sheetFicha->getCell('B7')->getValue();
-                $esSecundaria = (stripos($textoEncabezado, 'secundaria') !== false);
-
-                $mapaFilas = $esSecundaria ? self::$mapaFilasFichaSecundaria : self::$mapaFilasFichaPrimaria;
-
-                foreach ($mapaFilas as $fila => $codigo) {
-                    $val = $sheetFicha->getCell("C{$fila}")->getValue();
-                    if (is_string($val) && str_starts_with($val, '=')) {
-                        $val = $sheetFicha->getCell("C{$fila}")->getOldCalculatedValue() ?? '';
-                    }
-                    $diccionario[$codigo] = is_string($val) ? trim($val) : $val;
-                }
-
-                if (!empty($diccionario['est_dni']) || !empty($diccionario['est_nombres'])) {
-                    return $diccionario;
-                }
-            }
-        }
-
-        // Estrategia 2: Hoja "Exportar_Ficha", "Exportación" o similar
+        // Estrategia 1 (Prioritaria): Hoja "Exportación", "Exportacion", "Exportar_Ficha" o similar
         foreach ($spreadsheet->getAllSheets() as $sheet) {
-            $sheetName = strtolower(trim($sheet->getTitle()));
+            $sheetName = mb_strtolower(trim($sheet->getTitle()), 'UTF-8');
             if (str_contains($sheetName, 'export') || str_contains($sheetName, 'respuest')) {
                 $maxCol = $sheet->getHighestColumn();
                 $row1 = $sheet->rangeToArray("A1:{$maxCol}1")[0] ?? [];
                 $row2 = $sheet->rangeToArray("A2:{$maxCol}2")[0] ?? [];
-                if (!empty($row1) && !empty($row2)) {
+
+                if (!empty($row1)) {
                     foreach ($row1 as $idx => $code) {
                         $code = trim((string) $code);
                         if (!empty($code)) {
-                            $diccionario[$code] = $row2[$idx] ?? '';
+                            $val = $row2[$idx] ?? '';
+                            if (is_string($val) && str_starts_with($val, '=')) {
+                                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
+                                $val = $sheet->getCell("{$colLetter}2")->getOldCalculatedValue() ?? $val;
+                            }
+                            $diccionario[$code] = is_string($val) ? trim($val) : $val;
                         }
                     }
-                    if (isset($diccionario['est_dni']) || isset($diccionario['est_nombres'])) {
+
+                    // Si encontramos los encabezados en la hoja de exportación
+                    if (array_key_exists('est_dni', $diccionario) || array_key_exists('est_nombres', $diccionario)) {
+                        $dni = preg_replace('/\D/', '', (string)($diccionario['est_dni'] ?? ''));
+                        $nombres = trim((string)($diccionario['est_nombres'] ?? ''));
+                        
+                        // Si es una plantilla sin llenar, alertar explícitamente
+                        if (empty($dni) && empty($nombres)) {
+                            throw new \Exception("La plantilla de entrevista no contiene datos del estudiante (campos est_nombres y est_dni vacíos).");
+                        }
+
                         return $diccionario;
                     }
                 }
             }
         }
 
-        // Estrategia 3: Columna F si el archivo proviene de una versión anterior con códigos visibles
+        // Estrategia 2: Lectura directa de la hoja «Ficha» por número de fila según nivel
+        $sheetFicha = $spreadsheet->getSheetByName('Ficha') ?? $spreadsheet->getActiveSheet();
+        if ($sheetFicha) {
+            $posibleDni = preg_replace('/\D/', '', (string)$sheetFicha->getCell('C11')->getValue());
+            $posibleNombre = trim((string)$sheetFicha->getCell('C9')->getValue());
+
+            // Detectar si la ficha corresponde a secundaria
+            $textoEncabezado = (string)$sheetFicha->getCell('A1')->getValue() . ' ' . (string)$sheetFicha->getCell('B7')->getValue();
+            $esSecundaria = (stripos($textoEncabezado, 'secundaria') !== false);
+
+            $mapaFilas = $esSecundaria ? self::$mapaFilasFichaSecundaria : self::$mapaFilasFichaPrimaria;
+
+            foreach ($mapaFilas as $fila => $codigo) {
+                $val = $sheetFicha->getCell("C{$fila}")->getValue();
+                if (is_string($val) && str_starts_with($val, '=')) {
+                    $val = $sheetFicha->getCell("C{$fila}")->getOldCalculatedValue() ?? '';
+                }
+                $diccionario[$codigo] = is_string($val) ? trim($val) : $val;
+            }
+
+            if (!empty($diccionario['est_dni']) || !empty($diccionario['est_nombres'])) {
+                return $diccionario;
+            }
+        }
+
+        // Estrategia 3: Columna F si el archivo proviene de una versión con códigos en columna F
         $sheet = $spreadsheet->getActiveSheet();
         $highestRow = $sheet->getHighestRow();
 
@@ -362,6 +382,10 @@ class EntrevistaImportService
             if (!empty($codigo) && $codigo !== 'Código' && !str_starts_with($codigo, 'ENCABEZADO')) {
                 $diccionario[$codigo] = is_string($respuesta) ? trim($respuesta) : $respuesta;
             }
+        }
+
+        if (empty($diccionario['est_dni']) && empty($diccionario['est_nombres'])) {
+            throw new \Exception("El archivo Excel no contiene una ficha de entrevista válida o los datos obligatorios del estudiante están vacíos.");
         }
 
         return $diccionario;

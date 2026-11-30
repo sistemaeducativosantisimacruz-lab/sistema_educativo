@@ -943,4 +943,86 @@ class EntrevistasAdmisionTest extends TestCase
         $this->expectExceptionMessage('La opción de matricular está bloqueada');
         app(EntrevistaImportService::class)->matricularPostulante($entrevista, $this->gradoSeccion->id, $this->anoLectivo->id);
     }
+
+    public function test_descargar_consolidado_retorna_archivo_excel_con_todas_las_hojas(): void
+    {
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '71234567',
+            'estudiante_nombres' => 'ANDRES',
+            'estudiante_apellido_paterno' => 'GARCIA',
+            'estudiante_apellido_materno' => 'LOPEZ',
+            'estudiante_fecha_nacimiento' => '2020-05-10',
+            'padre_nombres' => 'CARLOS GARCIA',
+            'padre_ocupacion' => 'OBRERO',
+            'madre_nombres' => 'LUCIA LOPEZ',
+            'madre_ocupacion' => 'AMA DE CASA',
+            'respuestas_cuestionario' => [
+                'vive_con' => 'Papá y mamá',
+                'sacramento_bautizo' => 'Sí',
+                'enfermedad' => 'No',
+                'padres_casados' => 'Sí',
+                'estado_conyugal' => 'Civil',
+            ],
+            'estado' => 'nuevo_ingresante',
+            'estado_entrevista' => 'completada',
+        ]);
+
+        // 1. Descarga consolidado general (Todos)
+        $responseTodos = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'grado' => 'todos',
+        ]));
+
+        $responseTodos->assertStatus(200);
+        $this->assertStringContainsString('CONSOLIDADO_ENTREVISTAS_MATRICULA_TODOS.xlsx', $responseTodos->headers->get('content-disposition'));
+
+        // 2. Descarga consolidado filtrado por 1° grado
+        $response1ro = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'grado' => '1°',
+        ]));
+
+        $response1ro->assertStatus(200);
+        $this->assertStringContainsString('CONSOLIDADO_ENTREVISTAS_MATRICULA_1RO.xlsx', $response1ro->headers->get('content-disposition'));
+
+        // 3. Si no hay entrevistas para el grado seleccionado, redirige con aviso
+        $responseVacio = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'grado' => '6°',
+        ]));
+        $responseVacio->assertRedirect();
+        $responseVacio->assertSessionHas('warning');
+    }
+
+    public function test_importacion_rechaza_plantilla_vacia_sin_estudiante(): void
+    {
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $ws = $spreadsheet->getActiveSheet();
+        $ws->setTitle('Exportación');
+        $ws->setCellValue('A1', 'grado');
+        $ws->setCellValue('B1', 'est_nombres');
+        $ws->setCellValue('C1', 'est_dni');
+        $ws->setCellValue('A2', '1°');
+        $ws->setCellValue('B2', '');
+        $ws->setCellValue('C2', '');
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'test_empty_') . '.xlsx';
+        (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save($tempPath);
+
+        $uploadedFile = new \Illuminate\Http\UploadedFile(
+            $tempPath,
+            'plantilla_vacia.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('La plantilla de entrevista no contiene datos del estudiante');
+
+        app(EntrevistaImportService::class)->importarFicha($uploadedFile, $this->adminUser->id, 2027);
+    }
 }

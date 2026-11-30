@@ -9,6 +9,7 @@ use App\Models\Docente;
 use App\Models\EntrevistaAdmision;
 use App\Models\GradoSeccion;
 use App\Models\User;
+use App\Services\ConsolidadoEntrevistasExportService;
 use App\Services\EntrevistaImportService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -203,6 +204,50 @@ class AdmisionController extends Controller
     {
         $nivel = $request->get('nivel', 'primaria');
         return $service->descargarPlantilla($nivel);
+    }
+
+    /**
+     * Genera y descarga el archivo Excel consolidado oficial de entrevistas (4 hojas idénticas al modelo oficial).
+     */
+    public function descargarConsolidado(Request $request, ConsolidadoEntrevistasExportService $exportService): StreamedResponse|\Illuminate\Http\RedirectResponse
+    {
+        $anoActual = AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
+
+        $anoPostula = $request->filled('ano_postula') && $request->get('ano_postula') !== 'todos'
+            ? (int) $request->get('ano_postula')
+            : (session('filtro_ano_postula') && session('filtro_ano_postula') !== 'todos' ? (int) session('filtro_ano_postula') : null);
+
+        $gradoFiltro = $request->get('grado', 'todos');
+
+        $query = EntrevistaAdmision::with([
+            'docenteEntrevistador',
+            'seccionAsignada.grado',
+            'seccionAsignada.seccion',
+            'estudiante',
+        ]);
+
+        if ($anoPostula) {
+            $query->where('ano_lectivo_postula', $anoPostula);
+        }
+
+        if (!empty($gradoFiltro) && strtolower($gradoFiltro) !== 'todos') {
+            $query->where(function ($q) use ($gradoFiltro) {
+                $q->where('grado_postula', $gradoFiltro)
+                  ->orWhere('grado_postula', 'like', "{$gradoFiltro}%")
+                  ->orWhere('grado_postula', 'like', "%{$gradoFiltro}%");
+            });
+        }
+
+        $entrevistas = $query->orderBy('estudiante_apellido_paterno')
+            ->orderBy('estudiante_apellido_materno')
+            ->orderBy('estudiante_nombres')
+            ->get();
+
+        if ($entrevistas->isEmpty()) {
+            return back()->with('warning', 'No se encontraron entrevistas registradas para los criterios seleccionados (Año: ' . ($anoPostula ?: 'Todos') . ', Grado: ' . $gradoFiltro . ').');
+        }
+
+        return $exportService->exportar($entrevistas, $gradoFiltro, $anoPostula ?: $anoActual);
     }
 
     /**

@@ -12,7 +12,27 @@
                     Gestión de fichas de entrevista a padres para nuevos postulantes (A Primaria y Secundaria).
                 </p>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Selector de Grado y Botón Descargar Consolidado Oficial -->
+                <form method="GET" action="{{ route('admin.admision.descargar_consolidado') }}" class="inline-flex items-center gap-1 bg-white border border-gray-300 rounded-lg p-1 shadow-sm">
+                    <input type="hidden" name="ano_postula" value="{{ $anoPostula ?: '' }}">
+                    <select name="grado" title="Seleccionar grado para consolidado" class="text-xs border-0 py-1.5 pl-2.5 pr-7 rounded-md text-gray-700 font-semibold focus:ring-0 bg-transparent cursor-pointer">
+                        <option value="todos">Todos los grados</option>
+                        <option value="1°">1° Grado</option>
+                        <option value="2°">2° Grado</option>
+                        <option value="3°">3° Grado</option>
+                        <option value="4°">4° Grado</option>
+                        <option value="5°">5° Grado</option>
+                        <option value="6°">6° Grado</option>
+                    </select>
+                    <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1F4E79] hover:bg-[#163a5c] text-white rounded-md font-semibold text-xs uppercase tracking-wider transition shadow-sm" title="Descargar consolidado estadístico en Excel idéntico al modelo oficial">
+                        <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        <span>Descargar Consolidado</span>
+                    </button>
+                </form>
+
                 <!-- Dropdown Descargar Plantilla -->
                 <div class="relative" x-data="{ open: false }" @click.outside="open = false">
                     <button @click="open = !open" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">

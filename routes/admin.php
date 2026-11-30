@@ -68,6 +68,7 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         Route::get('/', [AdmisionController::class, 'index'])->name('index');
         Route::get('/buscar-estudiantes', [AdmisionController::class, 'buscarEstudiantes'])->name('buscar-estudiantes');
         Route::get('/plantilla', [AdmisionController::class, 'descargarPlantilla'])->name('plantilla');
+        Route::get('/descargar-consolidado', [AdmisionController::class, 'descargarConsolidado'])->name('descargar_consolidado');
         Route::get('/{entrevista}', [AdmisionController::class, 'show'])->name('show');
     });
 
