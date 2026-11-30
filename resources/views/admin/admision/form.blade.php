@@ -424,13 +424,16 @@
                             <label class="block text-[11px] font-black text-black mb-0.5">Grado de Estudios</label>
                             <select x-model="padreGradoEstudios" @change="triggerAutosave()" class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
                                 <option value="">-- Seleccionar --</option>
+                                <option value="Sin estudios">Sin estudios</option>
                                 <option value="Primaria incompleta">Primaria incompleta</option>
                                 <option value="Primaria completa">Primaria completa</option>
                                 <option value="Secundaria incompleta">Secundaria incompleta</option>
                                 <option value="Secundaria completa">Secundaria completa</option>
-                                <option value="Superior técnico">Superior técnico</option>
-                                <option value="Superior universitario">Superior universitario</option>
-                                <option value="Postgrado">Postgrado</option>
+                                <option value="Técnico incompleto">Técnico incompleto</option>
+                                <option value="Técnico completo">Técnico completo</option>
+                                <option value="Superior universitario incompleto">Superior universitario incompleto</option>
+                                <option value="Superior universitario completo">Superior universitario completo</option>
+                                <option value="Posgrado">Posgrado</option>
                             </select>
                         </div>
                         <div>
@@ -475,13 +478,16 @@
                             <label class="block text-[11px] font-black text-black mb-0.5">Grado de Estudios</label>
                             <select x-model="madreGradoEstudios" @change="triggerAutosave()" class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
                                 <option value="">-- Seleccionar --</option>
+                                <option value="Sin estudios">Sin estudios</option>
                                 <option value="Primaria incompleta">Primaria incompleta</option>
                                 <option value="Primaria completa">Primaria completa</option>
                                 <option value="Secundaria incompleta">Secundaria incompleta</option>
                                 <option value="Secundaria completa">Secundaria completa</option>
-                                <option value="Superior técnico">Superior técnico</option>
-                                <option value="Superior universitario">Superior universitario</option>
-                                <option value="Postgrado">Postgrado</option>
+                                <option value="Técnico incompleto">Técnico incompleto</option>
+                                <option value="Técnico completo">Técnico completo</option>
+                                <option value="Superior universitario incompleto">Superior universitario incompleto</option>
+                                <option value="Superior universitario completo">Superior universitario completo</option>
+                                <option value="Posgrado">Posgrado</option>
                             </select>
                         </div>
                         <div>
@@ -529,13 +535,16 @@
                             <label class="block text-[11px] font-black text-black mb-0.5">Grado de Estudios</label>
                             <select x-model="apoderadoGradoEstudios" @change="triggerAutosave()" class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
                                 <option value="">-- Seleccionar --</option>
+                                <option value="Sin estudios">Sin estudios</option>
                                 <option value="Primaria incompleta">Primaria incompleta</option>
                                 <option value="Primaria completa">Primaria completa</option>
                                 <option value="Secundaria incompleta">Secundaria incompleta</option>
                                 <option value="Secundaria completa">Secundaria completa</option>
-                                <option value="Superior técnico">Superior técnico</option>
-                                <option value="Superior universitario">Superior universitario</option>
-                                <option value="Postgrado">Postgrado</option>
+                                <option value="Técnico incompleto">Técnico incompleto</option>
+                                <option value="Técnico completo">Técnico completo</option>
+                                <option value="Superior universitario incompleto">Superior universitario incompleto</option>
+                                <option value="Superior universitario completo">Superior universitario completo</option>
+                                <option value="Posgrado">Posgrado</option>
                             </select>
                         </div>
                         <div>
@@ -1427,6 +1436,22 @@
     <!-- SCRIPT ALPINE DEL FORMULARIO -->
     <script>
     function entrevistaForm(config) {
+        const normalizarEstudios = (val) => {
+            if (!val) return '';
+            const v = String(val).toLowerCase().trim();
+            if (v.includes('sin estudio') || v.includes('ningun') || v.includes('analfabet')) return 'Sin estudios';
+            if (v.includes('posgrado') || v.includes('postgrado') || v.includes('maestri') || v.includes('doctor')) return 'Posgrado';
+            if (v.includes('primaria') && (v.includes('inc') || v.includes('incom'))) return 'Primaria incompleta';
+            if (v.includes('primaria')) return 'Primaria completa';
+            if (v.includes('secundaria') && (v.includes('inc') || v.includes('incom'))) return 'Secundaria incompleta';
+            if (v.includes('secundaria')) return 'Secundaria completa';
+            if (v.includes('tecnic') && (v.includes('inc') || v.includes('incom'))) return 'Técnico incompleto';
+            if (v.includes('tecnic')) return 'Técnico completo';
+            if ((v.includes('universita') || v.includes('superior')) && (v.includes('inc') || v.includes('incom'))) return 'Superior universitario incompleto';
+            if (v.includes('universita') || v.includes('superior')) return 'Superior universitario completo';
+            return val;
+        };
+
         return {
             init() {
                 window.entrevistaFormAnoLectivo = this.anoLectivo;
@@ -1448,21 +1473,21 @@
             padreNombres: config.padreNombres,
             padreTelefono: config.padreTelefono,
             padreOcupacion: config.padreOcupacion,
-            padreGradoEstudios: config.padreGradoEstudios,
+            padreGradoEstudios: normalizarEstudios(config.padreGradoEstudios),
             padreDomicilio: config.padreDomicilio,
 
             madreDni: config.madreDni,
             madreNombres: config.madreNombres,
             madreTelefono: config.madreTelefono,
             madreOcupacion: config.madreOcupacion,
-            madreGradoEstudios: config.madreGradoEstudios,
+            madreGradoEstudios: normalizarEstudios(config.madreGradoEstudios),
             madreDomicilio: config.madreDomicilio,
 
             apoderadoDni: config.apoderadoDni,
             apoderadoNombres: config.apoderadoNombres,
             apoderadoTelefono: config.apoderadoTelefono,
             apoderadoOcupacion: config.apoderadoOcupacion,
-            apoderadoGradoEstudios: config.apoderadoGradoEstudios,
+            apoderadoGradoEstudios: normalizarEstudios(config.apoderadoGradoEstudios),
             apoderadoDomicilio: config.apoderadoDomicilio,
             apoderadoParentesco: config.apoderadoParentesco,
 
@@ -2097,6 +2122,10 @@
 
                     madre_dni: this.madreDni,
                     madre_nombres: this.madreNombres,
+                    madre_telefono: this.madreTelefono,
+                    madre_ocupacion: this.madreOcupacion,
+                    madre_grado_estudios: this.madreGradoEstudios,
+                    madre_domicilio: this.madreDomicilio,
                     madreTelefono: this.madreTelefono,
                     madreOcupacion: this.madreOcupacion,
                     madreGradoEstudios: this.madreGradoEstudios,

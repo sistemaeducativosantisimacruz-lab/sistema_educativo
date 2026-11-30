@@ -710,6 +710,9 @@ class EntrevistasAdmisionTest extends TestCase
             'ano_lectivo_postula' => 2026,
             'padre_nombres' => 'Carlos Gómez',
             'padre_dni' => '10203040',
+            'padre_grado_estudios' => 'Sin estudios',
+            'madreGradoEstudios' => 'Superior universitario completo',
+            'apoderado_grado_estudios' => 'Técnico incompleto',
             'vive_con' => ['Papá', 'Mamá', 'Tíos'],
             'eucaristia_dia' => ['Sábados', 'Domingos'],
             'hermanos_en_ie' => 'Sí',
@@ -737,6 +740,10 @@ class EntrevistasAdmisionTest extends TestCase
         // Regla: corte de cabello 'Sí', y cabello trenzado 'No aplica' para varones
         $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['norma_corte_cabello']);
         $this->assertEquals('No aplica', $entrevista->respuestas_cuestionario['norma_cabello_trenzado']);
+        // Grado de estudios
+        $this->assertEquals('Sin estudios', $entrevista->padre_grado_estudios);
+        $this->assertEquals('Superior universitario completo', $entrevista->madre_grado_estudios);
+        $this->assertEquals('Técnico incompleto', $entrevista->apoderado_grado_estudios);
         // Detalle de hermanos
         $this->assertCount(1, $entrevista->hermanos_datos);
     }

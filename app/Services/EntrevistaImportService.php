@@ -118,23 +118,23 @@ class EntrevistaImportService
                 'padre_nombres' => mb_strtoupper(trim((string)($datos['padre_nombres'] ?? ''))),
                 'padre_telefono' => trim((string)($datos['padre_telefono'] ?? '')),
                 'padre_ocupacion' => mb_strtoupper(trim((string)($datos['padre_ocupacion'] ?? ''))),
-                'padre_grado_estudios' => trim((string)($datos['padre_grado_estudios'] ?? '')),
+                'padre_grado_estudios' => self::normalizarGradoEstudios($datos['padre_grado_estudios'] ?? ''),
                 'padre_domicilio' => trim((string)($datos['padre_domicilio'] ?? '')),
 
                 // Madre
                 'madre_dni' => preg_replace('/\D/', '', (string)($datos['madre_dni'] ?? '')) ?: null,
                 'madre_nombres' => mb_strtoupper(trim((string)($datos['madre_nombres'] ?? ''))),
-                'madre_telefono' => trim((string)($datos['madre_telefono'] ?? '')),
-                'madre_ocupacion' => mb_strtoupper(trim((string)($datos['madre_ocupacion'] ?? ''))),
-                'madre_grado_estudios' => trim((string)($datos['madre_grado_estudios'] ?? '')),
-                'madre_domicilio' => trim((string)($datos['madre_domicilio'] ?? '')),
+                'madre_telefono' => trim((string)($datos['madre_telefono'] ?? ($datos['madreTelefono'] ?? ''))),
+                'madre_ocupacion' => mb_strtoupper(trim((string)($datos['madre_ocupacion'] ?? ($datos['madreOcupacion'] ?? '')))),
+                'madre_grado_estudios' => self::normalizarGradoEstudios($datos['madre_grado_estudios'] ?? ($datos['madreGradoEstudios'] ?? '')),
+                'madre_domicilio' => trim((string)($datos['madre_domicilio'] ?? ($datos['madreDomicilio'] ?? ''))),
 
                 // Apoderado
                 'apoderado_dni' => preg_replace('/\D/', '', (string)($datos['apoderado_dni'] ?? '')) ?: null,
                 'apoderado_nombres' => mb_strtoupper(trim((string)($datos['apoderado_nombres'] ?? ''))),
                 'apoderado_telefono' => trim((string)($datos['apoderado_telefono'] ?? '')),
                 'apoderado_ocupacion' => mb_strtoupper(trim((string)($datos['apoderado_ocupacion'] ?? ''))),
-                'apoderado_grado_estudios' => trim((string)($datos['apoderado_grado_estudios'] ?? '')),
+                'apoderado_grado_estudios' => self::normalizarGradoEstudios($datos['apoderado_grado_estudios'] ?? ''),
                 'apoderado_domicilio' => trim((string)($datos['apoderado_domicilio'] ?? '')),
                 'apoderado_parentesco' => mb_strtoupper(trim((string)($datos['patria_potestad'] ?? 'APODERADO'))),
 
@@ -323,7 +323,16 @@ class EntrevistaImportService
                             $val = $row2[$idx] ?? '';
                             if (is_string($val) && str_starts_with($val, '=')) {
                                 $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
-                                $val = $sheet->getCell("{$colLetter}2")->getOldCalculatedValue() ?? $val;
+                                try {
+                                    $calculated = $sheet->getCell("{$colLetter}2")->getCalculatedValue();
+                                    if ($calculated !== null && $calculated !== '' && !str_starts_with((string)$calculated, '=')) {
+                                        $val = $calculated;
+                                    } else {
+                                        $val = $sheet->getCell("{$colLetter}2")->getOldCalculatedValue() ?? $val;
+                                    }
+                                } catch (\Throwable) {
+                                    $val = $sheet->getCell("{$colLetter}2")->getOldCalculatedValue() ?? $val;
+                                }
                             }
                             $diccionario[$code] = is_string($val) ? trim($val) : $val;
                         }
@@ -441,6 +450,49 @@ class EntrevistaImportService
         $nombres = implode(' ', $words);
 
         return [$nombres, $paterno, $materno];
+    }
+
+    /**
+     * Normaliza las opciones de grado de estudios de los padres y apoderados
+     * a las 10 opciones oficiales estándar del sistema educativo.
+     */
+    public static function normalizarGradoEstudios(?string $raw): string
+    {
+        if (empty($raw)) return '';
+        $clean = mb_strtolower(trim($raw), 'UTF-8');
+
+        if (str_contains($clean, 'sin estudio') || str_contains($clean, 'ningun') || str_contains($clean, 'analfabet')) {
+            return 'Sin estudios';
+        }
+        if (str_contains($clean, 'posgrado') || str_contains($clean, 'postgrado') || str_contains($clean, 'maestri') || str_contains($clean, 'doctor')) {
+            return 'Posgrado';
+        }
+        if (str_contains($clean, 'primaria') && (str_contains($clean, 'inc') || str_contains($clean, 'incom'))) {
+            return 'Primaria incompleta';
+        }
+        if (str_contains($clean, 'primaria')) {
+            return 'Primaria completa';
+        }
+        if (str_contains($clean, 'secundaria') && (str_contains($clean, 'inc') || str_contains($clean, 'incom'))) {
+            return 'Secundaria incompleta';
+        }
+        if (str_contains($clean, 'secundaria')) {
+            return 'Secundaria completa';
+        }
+        if (str_contains($clean, 'tecnic') && (str_contains($clean, 'inc') || str_contains($clean, 'incom'))) {
+            return 'Técnico incompleto';
+        }
+        if (str_contains($clean, 'tecnic')) {
+            return 'Técnico completo';
+        }
+        if ((str_contains($clean, 'universita') || str_contains($clean, 'superior')) && (str_contains($clean, 'inc') || str_contains($clean, 'incom'))) {
+            return 'Superior universitario incompleto';
+        }
+        if (str_contains($clean, 'universita') || str_contains($clean, 'superior')) {
+            return 'Superior universitario completo';
+        }
+
+        return trim($raw);
     }
 
     /**
@@ -905,23 +957,23 @@ class EntrevistaImportService
             'padre_nombres' => mb_strtoupper(trim($datos['padre_nombres'] ?? '')),
             'padre_telefono' => trim($datos['padre_telefono'] ?? ''),
             'padre_ocupacion' => mb_strtoupper(trim($datos['padre_ocupacion'] ?? '')),
-            'padre_grado_estudios' => trim($datos['padre_grado_estudios'] ?? ''),
+            'padre_grado_estudios' => self::normalizarGradoEstudios($datos['padre_grado_estudios'] ?? ($datos['padreGradoEstudios'] ?? '')),
             'padre_domicilio' => trim($datos['padre_domicilio'] ?? ''),
 
             // Madre
             'madre_dni' => preg_replace('/\D/', '', $datos['madre_dni'] ?? '') ?: null,
             'madre_nombres' => mb_strtoupper(trim($datos['madre_nombres'] ?? '')),
-            'madre_telefono' => trim($datos['madre_telefono'] ?? ''),
-            'madre_ocupacion' => mb_strtoupper(trim($datos['madre_ocupacion'] ?? '')),
-            'madre_grado_estudios' => trim($datos['madre_grado_estudios'] ?? ''),
-            'madre_domicilio' => trim($datos['madre_domicilio'] ?? ''),
+            'madre_telefono' => trim($datos['madre_telefono'] ?? ($datos['madreTelefono'] ?? '')),
+            'madre_ocupacion' => mb_strtoupper(trim($datos['madre_ocupacion'] ?? ($datos['madreOcupacion'] ?? ''))),
+            'madre_grado_estudios' => self::normalizarGradoEstudios($datos['madre_grado_estudios'] ?? ($datos['madreGradoEstudios'] ?? '')),
+            'madre_domicilio' => trim($datos['madre_domicilio'] ?? ($datos['madreDomicilio'] ?? '')),
 
             // Apoderado
             'apoderado_dni' => preg_replace('/\D/', '', $datos['apoderado_dni'] ?? '') ?: null,
             'apoderado_nombres' => mb_strtoupper(trim($datos['apoderado_nombres'] ?? '')),
             'apoderado_telefono' => trim($datos['apoderado_telefono'] ?? ''),
             'apoderado_ocupacion' => mb_strtoupper(trim($datos['apoderado_ocupacion'] ?? '')),
-            'apoderado_grado_estudios' => trim($datos['apoderado_grado_estudios'] ?? ''),
+            'apoderado_grado_estudios' => self::normalizarGradoEstudios($datos['apoderado_grado_estudios'] ?? ($datos['apoderadoGradoEstudios'] ?? '')),
             'apoderado_domicilio' => trim($datos['apoderado_domicilio'] ?? ''),
             'apoderado_parentesco' => mb_strtoupper(trim($datos['apoderado_parentesco'] ?? 'APODERADO')),
 

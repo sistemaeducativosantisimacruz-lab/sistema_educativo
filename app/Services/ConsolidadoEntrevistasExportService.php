@@ -158,6 +158,7 @@ class ConsolidadoEntrevistasExportService
             'Técnico completo',
             'Superior universitario incompleto',
             'Superior universitario completo',
+            'Posgrado',
             'No registrado / No aplica',
         ];
         $instruccionPadres = array_fill_keys($nivelesEducativos, 0);
@@ -1277,6 +1278,9 @@ class ConsolidadoEntrevistasExportService
 
         if (str_contains($clean, 'sin estudio') || str_contains($clean, 'ningun') || str_contains($clean, 'analfabet')) {
             return 'Sin estudios';
+        }
+        if (str_contains($clean, 'posgrado') || str_contains($clean, 'postgrado') || str_contains($clean, 'maestri') || str_contains($clean, 'doctor')) {
+            return 'Posgrado';
         }
         if (str_contains($clean, 'primaria') && str_contains($clean, 'inc')) {
             return 'Primaria incompleta';
