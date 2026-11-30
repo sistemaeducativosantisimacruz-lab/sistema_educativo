@@ -684,8 +684,69 @@
                     <div x-show="showImportModal" @click="showImportModal = false" class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true"></div>
                     <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
-                    <div x-show="showImportModal" class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
-                        <form method="POST" action="{{ route('admin.admision.importar') }}" enctype="multipart/form-data">
+                    <div x-show="showImportModal" x-data="{
+                        filesSelected: 0,
+                        isProcessing: false,
+                        progressText: '',
+                        progressPercent: 0,
+                        handleFileChange(e) {
+                            this.filesSelected = e.target.files ? e.target.files.length : 0;
+                        },
+                        async submitBatch(e) {
+                            const fileInput = this.$refs.archivosInput;
+                            const totalFiles = fileInput && fileInput.files ? fileInput.files.length : 0;
+                            if (totalFiles === 0) return;
+
+                            if (totalFiles <= 15) {
+                                return; // Envío estándar directo
+                            }
+
+                            e.preventDefault();
+                            this.isProcessing = true;
+                            const anoPostula = this.$refs.anoPostulaInput.value;
+                            const docenteId = this.$refs.docenteSelect.value;
+                            const csrfToken = document.querySelector('meta[name=csrf-token]')?.content || '{{ csrf_token() }}';
+                            
+                            const batchSize = 15;
+                            const totalBatches = Math.ceil(totalFiles / batchSize);
+                            let totalProcesados = 0;
+
+                            for (let b = 0; b < totalBatches; b++) {
+                                const start = b * batchSize;
+                                const end = Math.min(start + batchSize, totalFiles);
+                                this.progressPercent = Math.round((b / totalBatches) * 100);
+                                this.progressText = `Procesando lote ${b + 1} de ${totalBatches} (${start + 1} a ${end} de ${totalFiles} archivos)...`;
+
+                                const formData = new FormData();
+                                formData.append('_token', csrfToken);
+                                formData.append('ano_postula', anoPostula);
+                                if (docenteId) formData.append('docente_id', docenteId);
+
+                                for (let i = start; i < end; i++) {
+                                    formData.append('archivos[]', fileInput.files[i]);
+                                }
+
+                                try {
+                                    const res = await fetch('{{ route('admin.admision.importar') }}', {
+                                        method: 'POST',
+                                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                                        body: formData
+                                    });
+                                    const data = await res.json();
+                                    if (data.procesados) totalProcesados += data.procesados;
+                                } catch (err) {
+                                    console.error(err);
+                                }
+                            }
+
+                            this.progressPercent = 100;
+                            this.progressText = `¡Listo! Se procesaron las fichas exitosamente. Recargando lista...`;
+                            setTimeout(() => {
+                                window.location.href = '{{ route('admin.admision.index') }}?ano_postula=' + anoPostula;
+                            }, 1000);
+                        }
+                    }" class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                        <form method="POST" action="{{ route('admin.admision.importar') }}" enctype="multipart/form-data" @submit="submitBatch($event)">
                             @csrf
                             <div class="bg-white px-6 pt-6 pb-4">
                                 <div class="flex items-center justify-between pb-3 border-b border-gray-100">
@@ -695,7 +756,7 @@
                                         </svg>
                                         Importar Fichas de Entrevista Excel
                                     </h3>
-                                    <button type="button" @click="showImportModal = false" class="text-gray-400 hover:text-gray-600">&times;</button>
+                                    <button type="button" @click="if(!isProcessing) showImportModal = false" class="text-gray-400 hover:text-gray-600">&times;</button>
                                 </div>
 
                                 <div class="mt-4 space-y-4">
@@ -712,12 +773,12 @@
 
                                     <div>
                                         <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Año de Postulación</label>
-                                        <input type="number" name="ano_postula" value="{{ $anoActual }}" required class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                                        <input type="number" x-ref="anoPostulaInput" name="ano_postula" value="{{ $anoActual }}" required class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                                     </div>
 
                                     <div>
                                         <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Docente Entrevistador (Opcional)</label>
-                                        <select name="docente_id" class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                                        <select x-ref="docenteSelect" name="docente_id" class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                                             <option value="">-- Registrar como Administrador Actual --</option>
                                             @foreach($docentes as $docente)
                                                 <option value="{{ $docente->id }}">{{ $docente->name }}</option>
@@ -727,19 +788,37 @@
                                     </div>
 
                                     <div>
-                                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Archivos Excel (.xlsx)</label>
-                                        <input type="file" name="archivos[]" multiple accept=".xlsx,.xls" required class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
-                                        <p class="text-[11px] text-gray-500 mt-1">Puede seleccionar uno o varios archivos a la vez.</p>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="block text-xs font-semibold text-gray-700 uppercase">Archivos Excel (.xlsx)</label>
+                                            <span x-show="filesSelected > 0" class="text-[11px] font-bold text-indigo-600" x-text="`${filesSelected} archivo(s) seleccionado(s)`"></span>
+                                        </div>
+                                        <input type="file" x-ref="archivosInput" @change="handleFileChange($event)" name="archivos[]" multiple accept=".xlsx,.xls" :disabled="isProcessing" required class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 disabled:opacity-50">
+                                        <p class="text-[11px] text-gray-500 mt-1">Puede seleccionar uno o más de 90 archivos a la vez (se procesan automáticamente en lotes).</p>
+                                    </div>
+
+                                    <!-- Barra de progreso para lotes masivos -->
+                                    <div x-show="isProcessing" class="p-3 bg-indigo-50 border border-indigo-100 rounded-xl space-y-2">
+                                        <div class="flex items-center justify-between text-xs text-indigo-900 font-semibold">
+                                            <span x-text="progressText"></span>
+                                            <span x-text="`${progressPercent}%`"></span>
+                                        </div>
+                                        <div class="w-full bg-indigo-200 rounded-full h-2 overflow-hidden">
+                                            <div class="bg-indigo-600 h-2 rounded-full transition-all duration-300" :style="`width: ${progressPercent}%`"></div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="bg-gray-50 px-6 py-3 flex items-center justify-end gap-3 rounded-b-2xl">
-                                <button type="button" @click="showImportModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                <button type="button" @click="showImportModal = false" :disabled="isProcessing" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition disabled:opacity-50">
                                     Cancelar
                                 </button>
-                                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700 transition">
-                                    Procesar Fichas
+                                <button type="submit" :disabled="isProcessing" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700 transition flex items-center gap-2 disabled:opacity-50">
+                                    <svg x-show="isProcessing" class="animate-spin -ml-1 mr-1 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    <span x-text="isProcessing ? 'Procesando Fichas...' : 'Procesar Fichas'"></span>
                                 </button>
                             </div>
                         </form>

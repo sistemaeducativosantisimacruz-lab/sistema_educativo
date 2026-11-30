@@ -99,19 +99,33 @@ class EntrevistaImportService
         $cuestionario = array_diff_key($datos, array_flip($excluidos));
 
         // Guardar o actualizar registro de entrevista
-        $entrevista = EntrevistaAdmision::updateOrCreate(
-            [
-                'estudiante_dni' => $dniEstudiante,
-                'ano_lectivo_postula' => $anoPostula,
-            ],
-            [
-                'nivel' => $nivel,
-                'grado_postula' => $gradoPostula,
-                'estudiante_nombres' => mb_strtoupper($nombres),
-                'estudiante_apellido_paterno' => mb_strtoupper($paterno),
-                'estudiante_apellido_materno' => mb_strtoupper($materno),
-                'estudiante_fecha_nacimiento' => $fechaNacimiento,
-                'colegio_procedencia' => $datos['colegio_procedencia'] ?? ($datos['colegio_inicial'] ?? null),
+        // Buscamos por nombre de archivo origen o por DNI + apellidos/nombres.
+        // Esto previene que dos alumnos (ej. mellizos con mismo DNI en sus fichas) se sobreescriban entre sí.
+        $entrevista = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
+            ->where(function ($q) use ($dniEstudiante, $nombres, $paterno, $file) {
+                $q->where('archivo_excel_origen', $file->getClientOriginalName())
+                  ->orWhere(function ($sub) use ($dniEstudiante, $nombres, $paterno) {
+                      $sub->where('estudiante_dni', $dniEstudiante)
+                          ->where('estudiante_apellido_paterno', mb_strtoupper($paterno))
+                          ->where('estudiante_nombres', mb_strtoupper($nombres));
+                  });
+            })
+            ->first();
+
+        if (!$entrevista) {
+            $entrevista = new EntrevistaAdmision();
+            $entrevista->estudiante_dni = $dniEstudiante;
+            $entrevista->ano_lectivo_postula = $anoPostula;
+        }
+
+        $entrevista->fill([
+            'nivel' => $nivel,
+            'grado_postula' => $gradoPostula,
+            'estudiante_nombres' => mb_strtoupper($nombres),
+            'estudiante_apellido_paterno' => mb_strtoupper($paterno),
+            'estudiante_apellido_materno' => mb_strtoupper($materno),
+            'estudiante_fecha_nacimiento' => $fechaNacimiento,
+            'colegio_procedencia' => $datos['colegio_procedencia'] ?? ($datos['colegio_inicial'] ?? null),
                 
                 // Padre
                 'padre_dni' => preg_replace('/\D/', '', (string)($datos['padre_dni'] ?? '')) ?: null,
@@ -145,8 +159,8 @@ class EntrevistaImportService
                 'estado' => 'nuevo_ingresante',
                 'estado_entrevista' => 'completada',
                 'archivo_excel_origen' => $file->getClientOriginalName(),
-            ]
-        );
+        ]);
+        $entrevista->save();
 
         return [
             'id' => $entrevista->id,

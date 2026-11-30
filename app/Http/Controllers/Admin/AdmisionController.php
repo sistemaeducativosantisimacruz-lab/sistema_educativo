@@ -304,6 +304,17 @@ class AdmisionController extends Controller
             }
         }
 
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => $procesados > 0,
+                'procesados' => $procesados,
+                'errores' => $errores,
+                'mensaje' => $procesados > 0 
+                    ? "Se procesaron exitosamente {$procesados} ficha(s)." . (!empty($errores) ? " Hubo " . count($errores) . " aviso(s)." : "")
+                    : "No se procesó ningún archivo: " . implode(' | ', $errores),
+            ]);
+        }
+
         if ($procesados > 0 && empty($errores)) {
             return redirect()->route('admin.admision.index', ['ano_postula' => $anoPostula])
                 ->with('success', "Se importaron exitosamente {$procesados} ficha(s) de entrevista.");
