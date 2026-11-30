@@ -32,14 +32,14 @@ class ConsolidadoEntrevistasExportService
      * @param Collection $entrevistas Colección de modelos EntrevistaAdmision
      * @param string|null $gradoFiltro Grado seleccionado (ej: 'todos', '1°', '2°', etc.)
      * @param int|null $anoPostula Año de admisión
+     * @param string|null $nivelFiltro Nivel seleccionado ('todos', 'primaria', 'secundaria')
      * @return StreamedResponse
      */
-    public function exportar(Collection $entrevistas, ?string $gradoFiltro = 'todos', ?int $anoPostula = null): StreamedResponse
+    public function exportar(Collection $entrevistas, ?string $gradoFiltro = 'todos', ?int $anoPostula = null, ?string $nivelFiltro = 'todos'): StreamedResponse
     {
-        $spreadsheet = $this->construirLibroConsolidado($entrevistas, $gradoFiltro, $anoPostula);
+        $spreadsheet = $this->construirLibroConsolidado($entrevistas, $gradoFiltro, $anoPostula, $nivelFiltro);
 
-        $gradoSlug = $this->obtenerSlugGrado($gradoFiltro);
-        $fileName = "CONSOLIDADO_ENTREVISTAS_MATRICULA_{$gradoSlug}.xlsx";
+        $fileName = $this->obtenerNombreArchivo($nivelFiltro, $gradoFiltro);
 
         return new StreamedResponse(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);
@@ -54,7 +54,7 @@ class ConsolidadoEntrevistasExportService
     /**
      * Construye el libro de trabajo con exactamente las 4 hojas estilizadas.
      */
-    public function construirLibroConsolidado(Collection $entrevistas, ?string $gradoFiltro = 'todos', ?int $anoPostula = null): Spreadsheet
+    public function construirLibroConsolidado(Collection $entrevistas, ?string $gradoFiltro = 'todos', ?int $anoPostula = null, ?string $nivelFiltro = 'todos'): Spreadsheet
     {
         $spreadsheet = new Spreadsheet();
         $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
@@ -68,7 +68,7 @@ class ConsolidadoEntrevistasExportService
         // 1. Hoja 1: Consolidado General
         $sheetGeneral = $spreadsheet->getActiveSheet();
         $sheetGeneral->setTitle('Consolidado General');
-        $this->construirHojaConsolidadoGeneral($sheetGeneral, $entrevistas, $gradoFiltro, $anoPostula);
+        $this->construirHojaConsolidadoGeneral($sheetGeneral, $entrevistas, $gradoFiltro, $anoPostula, $nivelFiltro);
 
         // 2. Hoja 2: Salud y Geografía Detallada
         $sheetSalud = $spreadsheet->createSheet();
@@ -93,7 +93,7 @@ class ConsolidadoEntrevistasExportService
     /**
      * Hoja 1: Consolidado General (KPIs y 7 tablas estadísticas con fórmulas SUM).
      */
-    protected function construirHojaConsolidadoGeneral($sheet, Collection $entrevistas, ?string $gradoFiltro, int $anoPostula): void
+    protected function construirHojaConsolidadoGeneral($sheet, Collection $entrevistas, ?string $gradoFiltro, int $anoPostula, ?string $nivelFiltro = 'todos'): void
     {
         $totalAlumnos = $entrevistas->count();
 
@@ -115,9 +115,10 @@ class ConsolidadoEntrevistasExportService
         $sheet->getRowDimension(2)->setRowHeight(28);
 
         // Subtítulo
+        $nivelTexto = ($nivelFiltro && strtolower($nivelFiltro) !== 'todos') ? "Nivel: " . ucfirst(strtolower($nivelFiltro)) . " | " : "";
         $gradoTexto = ($gradoFiltro && strtolower($gradoFiltro) !== 'todos') ? "Grado: {$gradoFiltro} | " : "";
         $sheet->mergeCells('B3:K3');
-        $sheet->setCellValue('B3', "Proceso de Matrícula {$anoPostula} – Reporte Estadístico Resumen | {$gradoTexto}Total Entrevistados: {$totalAlumnos} Alumnos");
+        $sheet->setCellValue('B3', "Proceso de Matrícula {$anoPostula} – Reporte Estadístico Resumen | {$nivelTexto}{$gradoTexto}Total Entrevistados: {$totalAlumnos} Alumnos");
         $sheet->getStyle('B3')->getFont()->setSize(11)->getColor()->setARGB(self::COLOR_SUBTITLE);
         $sheet->getStyle('B3')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
         $sheet->getRowDimension(3)->setRowHeight(20);
@@ -1058,6 +1059,18 @@ class ConsolidadoEntrevistasExportService
         }
         $row = (int) preg_replace('/\D/', '', explode(':', $range)[0]);
         $sheet->getRowDimension($row)->setRowHeight(20);
+    }
+
+    private function obtenerNombreArchivo(?string $nivel, ?string $grado): string
+    {
+        $partes = ['CONSOLIDADO', 'ENTREVISTAS', 'MATRICULA'];
+        if (!empty($nivel) && strtolower($nivel) !== 'todos') {
+            $partes[] = strtoupper($nivel);
+        }
+        $gradoSlug = $this->obtenerSlugGrado($grado);
+        $partes[] = $gradoSlug;
+
+        return implode('_', $partes) . '.xlsx';
     }
 
     private function obtenerSlugGrado(?string $grado): string

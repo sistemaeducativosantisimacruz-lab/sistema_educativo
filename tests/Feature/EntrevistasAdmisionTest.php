@@ -946,6 +946,7 @@ class EntrevistasAdmisionTest extends TestCase
 
     public function test_descargar_consolidado_retorna_archivo_excel_con_todas_las_hojas(): void
     {
+        // 1. Estudiante de Primaria
         EntrevistaAdmision::create([
             'ano_lectivo_postula' => 2027,
             'nivel' => 'primaria',
@@ -970,28 +971,67 @@ class EntrevistasAdmisionTest extends TestCase
             'estado_entrevista' => 'completada',
         ]);
 
-        // 1. Descarga consolidado general (Todos)
+        // 2. Estudiante de Secundaria
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grado_postula' => '1° Secundaria',
+            'estudiante_dni' => '79886655',
+            'estudiante_nombres' => 'MARIA',
+            'estudiante_apellido_paterno' => 'TORRES',
+            'estudiante_apellido_materno' => 'RIOS',
+            'estudiante_fecha_nacimiento' => '2014-08-15',
+            'padre_nombres' => 'JUAN TORRES',
+            'padre_ocupacion' => 'MECANICO',
+            'madre_nombres' => 'ELENA RIOS',
+            'madre_ocupacion' => 'COMERCIANTE',
+            'respuestas_cuestionario' => [
+                'vive_con' => 'Papá y mamá',
+                'sacramento_bautizo' => 'Sí',
+                'sacramento_confirmacion' => 'Sí',
+                'enfermedad' => 'No',
+                'padres_casados' => 'Sí',
+                'estado_conyugal' => 'Eclesiástico',
+            ],
+            'estado' => 'nuevo_ingresante',
+            'estado_entrevista' => 'completada',
+        ]);
+
+        // 1. Descarga consolidado general (Todos los niveles y grados)
         $responseTodos = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
             'ano_postula' => 2027,
+            'nivel' => 'todos',
             'grado' => 'todos',
         ]));
 
         $responseTodos->assertStatus(200);
         $this->assertStringContainsString('CONSOLIDADO_ENTREVISTAS_MATRICULA_TODOS.xlsx', $responseTodos->headers->get('content-disposition'));
 
-        // 2. Descarga consolidado filtrado por 1° grado
-        $response1ro = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+        // 2. Descarga consolidado Primaria 1°
+        $responsePrimaria1ro = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
             'ano_postula' => 2027,
+            'nivel' => 'primaria',
             'grado' => '1°',
         ]));
 
-        $response1ro->assertStatus(200);
-        $this->assertStringContainsString('CONSOLIDADO_ENTREVISTAS_MATRICULA_1RO.xlsx', $response1ro->headers->get('content-disposition'));
+        $responsePrimaria1ro->assertStatus(200);
+        $this->assertStringContainsString('CONSOLIDADO_ENTREVISTAS_MATRICULA_PRIMARIA_1RO.xlsx', $responsePrimaria1ro->headers->get('content-disposition'));
 
-        // 3. Si no hay entrevistas para el grado seleccionado, redirige con aviso
+        // 3. Descarga consolidado Secundaria 1°
+        $responseSecundaria1ro = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grado' => '1°',
+        ]));
+
+        $responseSecundaria1ro->assertStatus(200);
+        $this->assertStringContainsString('CONSOLIDADO_ENTREVISTAS_MATRICULA_SECUNDARIA_1RO.xlsx', $responseSecundaria1ro->headers->get('content-disposition'));
+
+        // 4. Si no hay entrevistas para el grado y nivel seleccionados, redirige con aviso
         $responseVacio = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
             'ano_postula' => 2027,
-            'grado' => '6°',
+            'nivel' => 'secundaria',
+            'grado' => '5°',
         ]));
         $responseVacio->assertRedirect();
         $responseVacio->assertSessionHas('warning');

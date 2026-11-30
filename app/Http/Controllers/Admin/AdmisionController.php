@@ -217,6 +217,7 @@ class AdmisionController extends Controller
             ? (int) $request->get('ano_postula')
             : (session('filtro_ano_postula') && session('filtro_ano_postula') !== 'todos' ? (int) session('filtro_ano_postula') : null);
 
+        $nivelFiltro = $request->get('nivel', 'todos');
         $gradoFiltro = $request->get('grado', 'todos');
 
         $query = EntrevistaAdmision::with([
@@ -228,6 +229,10 @@ class AdmisionController extends Controller
 
         if ($anoPostula) {
             $query->where('ano_lectivo_postula', $anoPostula);
+        }
+
+        if (!empty($nivelFiltro) && strtolower($nivelFiltro) !== 'todos') {
+            $query->where('nivel', strtolower($nivelFiltro));
         }
 
         if (!empty($gradoFiltro) && strtolower($gradoFiltro) !== 'todos') {
@@ -244,10 +249,16 @@ class AdmisionController extends Controller
             ->get();
 
         if ($entrevistas->isEmpty()) {
-            return back()->with('warning', 'No se encontraron entrevistas registradas para los criterios seleccionados (Año: ' . ($anoPostula ?: 'Todos') . ', Grado: ' . $gradoFiltro . ').');
+            $detalles = [];
+            if ($anoPostula) $detalles[] = "Año: {$anoPostula}";
+            if ($nivelFiltro !== 'todos') $detalles[] = "Nivel: " . ucfirst($nivelFiltro);
+            if ($gradoFiltro !== 'todos') $detalles[] = "Grado: {$gradoFiltro}";
+            $strDetalles = !empty($detalles) ? implode(', ', $detalles) : 'Todos los registros';
+
+            return back()->with('warning', "No se encontraron entrevistas registradas para los criterios seleccionados ({$strDetalles}).");
         }
 
-        return $exportService->exportar($entrevistas, $gradoFiltro, $anoPostula ?: $anoActual);
+        return $exportService->exportar($entrevistas, $gradoFiltro, $anoPostula ?: $anoActual, $nivelFiltro);
     }
 
     /**

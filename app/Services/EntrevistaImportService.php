@@ -71,7 +71,10 @@ class EntrevistaImportService
 
         // Determinar grado y nivel
         $gradoPostula = trim((string)($datos['grado'] ?? ''));
-        $esSecundaria = (stripos($gradoPostula, 'secundaria') !== false) || isset($datos['sacramento_confirmacion']);
+        $esSecundaria = !empty($datos['_es_secundaria'])
+            || (stripos($gradoPostula, 'secundaria') !== false)
+            || array_key_exists('sacramento_confirmacion', $datos)
+            || array_key_exists('oblig_actividades_ie', $datos);
 
         if ($esSecundaria && !str_contains(strtolower($gradoPostula), 'secundaria')) {
             $gradoPostula = !empty($gradoPostula) ? "{$gradoPostula} Secundaria" : "1° Secundaria";
@@ -334,6 +337,15 @@ class EntrevistaImportService
                         // Si es una plantilla sin llenar, alertar explícitamente
                         if (empty($dni) && empty($nombres)) {
                             throw new \Exception("La plantilla de entrevista no contiene datos del estudiante (campos est_nombres y est_dni vacíos).");
+                        }
+
+                        // Verificar si la hoja Ficha indica secundaria
+                        $sheetFicha = $spreadsheet->getSheetByName('Ficha');
+                        if ($sheetFicha) {
+                            $textoEncabezado = (string)$sheetFicha->getCell('A1')->getValue() . ' ' . (string)$sheetFicha->getCell('B7')->getValue();
+                            if (stripos($textoEncabezado, 'secundaria') !== false) {
+                                $diccionario['_es_secundaria'] = true;
+                            }
                         }
 
                         return $diccionario;
