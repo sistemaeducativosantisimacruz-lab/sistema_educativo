@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AdmisionController;
 use App\Http\Controllers\Admin\DirectivoController;
 use App\Http\Controllers\Admin\PersonalApoyoController;
+use App\Http\Controllers\Admin\CredencialesController;
 
 Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password.change'])->prefix('admin')->name('admin.')->group(function () {
 
@@ -159,5 +160,10 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
             Route::post('/{entrevista}/matricular', [AdmisionController::class, 'matricular'])->name('matricular');
             Route::delete('/{entrevista}', [AdmisionController::class, 'destroy'])->name('destroy');
         });
+
+        // Credenciales de usuarios (Solo Admin)
+        Route::get('credenciales', [CredencialesController::class, 'index'])->name('credenciales.index');
+        Route::post('credenciales/enviar-codigo', [CredencialesController::class, 'enviarCodigo'])->name('credenciales.enviar-codigo');
+        Route::patch('credenciales/{user}/password', [CredencialesController::class, 'updatePassword'])->name('credenciales.update-password');
     });
 });

@@ -126,7 +126,7 @@
 
                         <!-- 5. Configuración (Dropdown) -->
                         <div class="relative inline-flex items-center" x-data="{ open: false }" @click.outside="open = false">
-                            <button @click="open = !open" type="button" class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 h-full transition duration-150 ease-in-out {{ request()->routeIs(['admin.bimestres.*', 'admin.anos-lectivos.*']) ? 'border-indigo-500 text-gray-900 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                            <button @click="open = !open" type="button" class="inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium leading-5 h-full transition duration-150 ease-in-out {{ request()->routeIs(['admin.bimestres.*', 'admin.anos-lectivos.*', 'admin.credenciales.*']) ? 'border-indigo-500 text-gray-900 font-semibold' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                                 <span>{{ __('Configuración') }}</span>
                                 <svg class="ms-1.5 h-4 w-4 fill-current text-gray-400 transition-transform duration-150" :class="{ 'rotate-180': open }" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
@@ -148,6 +148,12 @@
                                     <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                     {{ __('Años Lectivos') }}
                                 </a>
+                                @if(auth()->user()->isAdmin())
+                                    <a href="{{ route('admin.credenciales.index') }}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm {{ request()->routeIs('admin.credenciales.*') ? 'bg-indigo-50 text-indigo-700 font-semibold' : 'text-gray-700 hover:bg-gray-50' }}">
+                                        <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                                        {{ __('Credenciales') }}
+                                    </a>
+                                @endif
                             </div>
                         </div>
                     @endif
@@ -298,6 +304,11 @@
                 <x-responsive-nav-link :href="route('admin.anos-lectivos.index')" :active="request()->routeIs('admin.anos-lectivos.*')">
                     {{ __('Años Lectivos') }}
                 </x-responsive-nav-link>
+                @if(auth()->user()->isAdmin())
+                    <x-responsive-nav-link :href="route('admin.credenciales.index')" :active="request()->routeIs('admin.credenciales.*')">
+                        {{ __('Credenciales') }}
+                    </x-responsive-nav-link>
+                @endif
             @endif
         </div>
 
