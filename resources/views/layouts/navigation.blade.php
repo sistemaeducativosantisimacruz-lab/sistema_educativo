@@ -21,8 +21,8 @@
                         </x-nav-link>
                     @endif
 
-                    <!-- DOCENTE -->
-                    @if(auth()->user()->role?->nombre === 'docente')
+                    <!-- DOCENTE Y PERSONAL DE APOYO (CIST / PSICÓLOGO CO-TUTOR) -->
+                    @if(in_array(auth()->user()->role?->nombre, ['docente', 'personal_apoyo'], true))
                         @if(auth()->user()->esEntrevistador())
                             <x-nav-link :href="route('docente.admision.index')" :active="request()->routeIs('docente.admision.*')">
                                 <span class="inline-flex items-center gap-1.5">
@@ -33,9 +33,11 @@
                                 </span>
                             </x-nav-link>
                         @endif
-                        <x-nav-link :href="route('docente.secciones')" :active="request()->routeIs('docente.secciones')">
-                            {{ __('Secciones a cargo') }}
-                        </x-nav-link>
+                        @if(auth()->user()->isDocente() || auth()->user()->personalApoyo?->puedeSerCotutor())
+                            <x-nav-link :href="route('docente.secciones')" :active="request()->routeIs('docente.secciones')">
+                                {{ __('Secciones a cargo') }}
+                            </x-nav-link>
+                        @endif
                         @if(auth()->user()->docente && auth()->user()->docente->tutoriaSecciones()->count() > 0)
                             <x-nav-link :href="route('docente.importar')" :active="request()->routeIs('docente.importar')">
                                 {{ __('Importar Notas') }}
@@ -228,7 +230,7 @@
                 </x-responsive-nav-link>
             @endif
 
-            @if(auth()->user()->role?->nombre === 'docente')
+            @if(in_array(auth()->user()->role?->nombre, ['docente', 'personal_apoyo'], true))
                 @if(auth()->user()->esEntrevistador())
                     <x-responsive-nav-link :href="route('docente.admision.index')" :active="request()->routeIs('docente.admision.*')">
                         <span class="flex items-center justify-between">
@@ -237,9 +239,11 @@
                         </span>
                     </x-responsive-nav-link>
                 @endif
-                <x-responsive-nav-link :href="route('docente.secciones')" :active="request()->routeIs('docente.secciones')">
-                    {{ __('Secciones a cargo') }}
-                </x-responsive-nav-link>
+                @if(auth()->user()->isDocente() || auth()->user()->personalApoyo?->puedeSerCotutor())
+                    <x-responsive-nav-link :href="route('docente.secciones')" :active="request()->routeIs('docente.secciones')">
+                        {{ __('Secciones a cargo') }}
+                    </x-responsive-nav-link>
+                @endif
                 @if(auth()->user()->docente && auth()->user()->docente->tutoriaSecciones()->count() > 0)
                     <x-responsive-nav-link :href="route('docente.importar')" :active="request()->routeIs('docente.importar')">
                         {{ __('Importar Notas') }}

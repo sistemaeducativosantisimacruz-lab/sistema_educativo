@@ -21,13 +21,13 @@ class ImportController extends AdminImportController
         $docente = Auth::user()->docente;
         
         if (!$docente) {
-            abort(403, 'No tienes perfil de docente asignado.');
+            abort(403, 'Solo los docentes con cargo de tutor principal pueden importar notas de su sección.');
         }
 
         $secciones = $docente->tutoriaSecciones()->with(['grado', 'seccion'])->get();
 
         if ($secciones->isEmpty()) {
-            abort(403, 'Solo los docentes con cargo de tutor pueden importar notas de su sección.');
+            abort(403, 'Solo los docentes con cargo de tutor principal pueden importar notas de su sección.');
         }
 
         return $secciones;
@@ -55,7 +55,9 @@ class ImportController extends AdminImportController
 
     public function preview(Request $request, ExcelPreviewService $excelService)
     {
-        // Usa el preview del padre (AdminImportController) 
+        $this->getSeccionesTutor();
+
+        // Usa el preview del padre (AdminImportController)
         // ya que la lógica de preview del archivo Excel es idéntica
         return parent::preview($request, $excelService);
     }

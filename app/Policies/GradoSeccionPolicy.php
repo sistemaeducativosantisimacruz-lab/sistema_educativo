@@ -21,16 +21,23 @@ class GradoSeccionPolicy
             return true;
         }
 
-        // Si no es admin ni docente, denegar
+        // Personal de Apoyo (CIST / Psicólogo(a)) asignado como co-tutor activo
+        if ($user->personalApoyo) {
+            return $user->personalApoyo->activo
+                && $gradoSeccion->cotutor_personal_id === $user->personalApoyo->id;
+        }
+
+        // Si no es admin, personal de apoyo ni docente, denegar
         if (!$user->docente) {
             return false;
         }
 
         $docente = $user->docente;
-        
-        // El tutor tiene acceso irrestricto a su sección
-        $esTutor = $gradoSeccion->tutor_id === $docente->id;
-        if ($esTutor) {
+
+        // El tutor y el co-tutor docente tienen acceso a visualizar su sección
+        $esTutorOCotutor = $gradoSeccion->tutor_id === $docente->id
+            || $gradoSeccion->cotutor_id === $docente->id;
+        if ($esTutorOCotutor) {
             return true;
         }
 

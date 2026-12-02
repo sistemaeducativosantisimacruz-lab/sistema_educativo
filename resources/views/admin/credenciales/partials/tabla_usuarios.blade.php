@@ -52,6 +52,7 @@
                             $detalleExtra = match ($tabKey) {
                                 'docentes' => ucfirst($item->nivel ?? '—') . ' · ' . ucfirst($item->tipo ?? '—'),
                                 'directivos' => $item->cargo ?? 'Directivo',
+                                'personal' => (\App\Models\PersonalApoyo::CARGOS[$item->cargo] ?? $item->cargo ?? 'Personal de Apoyo') . ($item->activo ? '' : ' · Retirado'),
                                 'estudiantes' => $item->codigo_estudiante ? 'Código: ' . $item->codigo_estudiante : 'Estudiante',
                                 default => '',
                             };

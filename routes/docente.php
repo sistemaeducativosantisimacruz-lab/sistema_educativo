@@ -5,7 +5,7 @@ use App\Http\Controllers\Docente\DashboardController;
 use App\Http\Controllers\Docente\NotasController;
 use App\Http\Controllers\Docente\AdmisionController;
 
-Route::middleware(['auth', 'role:docente', 'password.change'])->prefix('docente')->name('docente.')->group(function () {
+Route::middleware(['auth', 'role:docente,personal_apoyo', 'personal.activo', 'password.change'])->prefix('docente')->name('docente.')->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

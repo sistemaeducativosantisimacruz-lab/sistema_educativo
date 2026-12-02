@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.change' => \App\Http\Middleware\EnsurePasswordIsChanged::class,
             'entrevistador' => \App\Http\Middleware\EnsureIsEntrevistador::class,
             'directivo.activo' => \App\Http\Middleware\EnsureActiveDirectivo::class,
+            'personal.activo' => \App\Http\Middleware\EnsureActivePersonalApoyo::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -84,6 +84,7 @@ class DirectivoPermisosTest extends TestCase
 
         Schema::create('personal_apoyo', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->nullable();
             $table->string('dni', 15)->unique();
             $table->string('nombres');
             $table->string('apellido_paterno');

@@ -154,85 +154,12 @@
 
             {{-- ─── Tab 3: Otro Personal (Personal de Apoyo) ─────────── --}}
             <div x-show="activeTab === 'personal'" x-cloak>
-                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg border border-gray-200 mb-4">
-                    <div class="p-4">
-                        <form action="{{ route('admin.credenciales.index') }}" method="GET" class="flex flex-col sm:flex-row gap-3 items-end">
-                            <input type="hidden" name="tab" value="personal">
-                            <div class="flex-1 w-full">
-                                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Buscar en Otro Personal</label>
-                                <input type="text"
-                                       name="search_personal"
-                                       value="{{ request('search_personal') }}"
-                                       placeholder="Buscar por DNI, nombres, apellidos o cargo..."
-                                       class="w-full text-sm border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500">
-                            </div>
-                            <div class="flex gap-2 w-full sm:w-auto">
-                                <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded text-sm transition flex-1 sm:flex-none">
-                                    Buscar
-                                </button>
-                                <a href="{{ route('admin.credenciales.index', ['tab' => 'personal']) }}" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-3 rounded text-sm transition text-center">
-                                    Limpiar
-                                </a>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg border border-gray-200">
-                    @if($personalApoyo->isEmpty())
-                        <div class="text-center py-12 text-gray-500 bg-gray-50">
-                            <p class="font-bold text-gray-700 text-base">No se encontró personal de apoyo registrado</p>
-                        </div>
-                    @else
-                        <div class="overflow-x-auto">
-                            <table class="min-w-full divide-y divide-gray-200 text-sm">
-                                <thead class="bg-gray-50">
-                                    <tr>
-                                        <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">DNI</th>
-                                        <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Nombres y Apellidos</th>
-                                        <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Usuario</th>
-                                        <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Contraseña</th>
-                                        <th class="px-5 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Estado</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="bg-white divide-y divide-gray-200">
-                                    @foreach($personalApoyo as $persona)
-                                        <tr class="hover:bg-gray-50 transition">
-                                            <td class="px-5 py-3.5 whitespace-nowrap font-mono font-semibold text-gray-800">
-                                                {{ $persona->dni }}
-                                            </td>
-                                            <td class="px-5 py-3.5">
-                                                <div class="font-bold text-gray-900">{{ $persona->nombre_completo }}</div>
-                                                <div class="text-xs text-teal-700 font-semibold">{{ \App\Models\PersonalApoyo::CARGOS[$persona->cargo] ?? $persona->cargo }}</div>
-                                            </td>
-                                            <td class="px-5 py-3.5">
-                                                @if($persona->email)
-                                                    <div class="text-xs text-gray-700">{{ $persona->email }}</div>
-                                                @endif
-                                                <span class="inline-block mt-0.5 px-2 py-0.5 text-[10px] font-semibold rounded bg-gray-100 text-gray-600 border border-gray-200">
-                                                    Sin cuenta de acceso al portal
-                                                </span>
-                                            </td>
-                                            <td class="px-5 py-3.5 text-xs text-gray-400 italic">
-                                                No aplica (sin cuenta)
-                                            </td>
-                                            <td class="px-5 py-3.5 whitespace-nowrap text-right">
-                                                @if($persona->activo)
-                                                    <span class="px-2.5 py-1 inline-flex text-xs font-bold rounded-full bg-green-100 text-green-800 border border-green-200">Activo</span>
-                                                @else
-                                                    <span class="px-2.5 py-1 inline-flex text-xs font-bold rounded-full bg-red-100 text-red-800 border border-red-200">Retirado</span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="p-4 border-t">
-                            {{ $personalApoyo->links() }}
-                        </div>
-                    @endif
-                </div>
+                @include('admin.credenciales.partials.tabla_usuarios', [
+                    'tabKey' => 'personal',
+                    'titulo' => 'Otro Personal',
+                    'searchParam' => 'search_personal',
+                    'registros' => $personalApoyo,
+                ])
             </div>
 
             {{-- ─── Tab 4: Estudiantes ───────────────────────────────── --}}

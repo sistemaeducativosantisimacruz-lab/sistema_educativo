@@ -3,15 +3,21 @@
 namespace Tests\Feature;
 
 use App\Models\AnoLectivo;
+use App\Models\Bimestre;
+use App\Models\Competencia;
 use App\Models\Curso;
 use App\Models\Docente;
+use App\Models\Estudiante;
 use App\Models\Grado;
 use App\Models\GradoSeccion;
+use App\Models\Matricula;
+use App\Models\NotaBimestral;
 use App\Models\PersonalApoyo;
 use App\Models\Role;
 use App\Models\Seccion;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -61,6 +67,7 @@ class PersonalApoyoYCotutorTest extends TestCase
 
         Schema::create('personal_apoyo', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->nullable();
             $table->string('dni', 15)->unique();
             $table->string('nombres');
             $table->string('apellido_paterno');
@@ -156,6 +163,47 @@ class PersonalApoyoYCotutorTest extends TestCase
             $table->foreignId('grado_seccion_id');
             $table->foreignId('ano_lectivo_id');
             $table->string('estado')->default('activo');
+            $table->timestamps();
+        });
+
+        Schema::create('estudiantes', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->nullable();
+            $table->string('dni', 15)->nullable();
+            $table->string('codigo_estudiante')->nullable();
+            $table->string('apellido_paterno', 50)->nullable();
+            $table->string('apellido_materno', 50)->nullable();
+            $table->string('nombres', 50)->nullable();
+            $table->date('fecha_nacimiento')->nullable();
+            $table->string('sexo', 10)->nullable();
+            $table->string('nivel', 20)->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('bimestres', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('ano_lectivo_id');
+            $table->integer('numero');
+            $table->string('estado')->default('abierto');
+            $table->timestamps();
+        });
+
+        Schema::create('competencias', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('curso_id');
+            $table->string('nombre');
+            $table->integer('orden')->default(1);
+            $table->timestamps();
+        });
+
+        Schema::create('notas_bimestrales', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('estudiante_id');
+            $table->foreignId('curso_id');
+            $table->foreignId('competencia_id')->nullable();
+            $table->foreignId('bimestre_id');
+            $table->string('nota', 5)->nullable();
             $table->timestamps();
         });
 
@@ -472,5 +520,132 @@ class PersonalApoyoYCotutorTest extends TestCase
 
         $ok->assertRedirect(route('admin.grado-secciones.index'));
         $this->assertEquals($docenteLibre->id, $gradoSeccionB->fresh()->cotutor_id);
+    }
+
+    public function test_personal_apoyo_crea_credenciales_y_cotutor_solo_puede_visualizar_no_subir_notas(): void
+    {
+        // 1. Registrar Psicóloga vía controlador -> debe crear cuenta User con clave inicial DNI
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.personal-apoyo.store'), [
+                'cargo' => 'Psicólogo(a)',
+                'dni' => '77112233',
+                'nombres' => 'Ana',
+                'apellido_paterno' => 'Reyes',
+                'apellido_materno' => 'Soto',
+                'celular' => '987111222',
+                'email' => '',
+                'direccion' => '',
+            ])
+            ->assertRedirect(route('admin.docentes.index', ['tab' => 'personal']));
+
+        $psicologa = PersonalApoyo::where('dni', '77112233')->firstOrFail();
+        $this->assertNotNull($psicologa->user_id);
+        $psicoUser = $psicologa->user;
+        $this->assertEquals('personal_apoyo', $psicoUser->role->nombre);
+        $this->assertTrue(Hash::check('77112233', $psicoUser->password));
+        $this->assertTrue($psicoUser->must_change_password);
+        $psicoUser->update(['must_change_password' => false]);
+
+        // 2. Asignarla como co-tutora de gradoSeccion
+        $this->gradoSeccion->update(['cotutor_personal_id' => $psicologa->id]);
+
+        // Crear alumno, curso, competencia y nota en esa sección
+        $curso = Curso::create(['nombre' => 'Matemática', 'nivel' => 'primaria', 'activo' => true]);
+        $comp = Competencia::create(['curso_id' => $curso->id, 'nombre' => 'Resuelve problemas', 'orden' => 1]);
+        $bim = Bimestre::create(['ano_lectivo_id' => $this->anoLectivo->id, 'numero' => 1, 'estado' => 'abierto']);
+        $est = Estudiante::create([
+            'dni' => '79999999',
+            'codigo_estudiante' => 'EST-999',
+            'apellido_paterno' => 'Vargas',
+            'apellido_materno' => 'Cruz',
+            'nombres' => 'Mateo',
+            'nivel' => 'primaria',
+        ]);
+        Matricula::create([
+            'estudiante_id' => $est->id,
+            'grado_seccion_id' => $this->gradoSeccion->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+        NotaBimestral::create([
+            'estudiante_id' => $est->id,
+            'curso_id' => $curso->id,
+            'competencia_id' => $comp->id,
+            'bimestre_id' => $bim->id,
+            'nota' => 'AD',
+        ]);
+
+        // 3. Al iniciar sesión, /dashboard redirige a docente.dashboard y ve secciones asignadas (Co-tutor)
+        $this->actingAs($psicoUser)
+            ->get(route('dashboard'))
+            ->assertRedirect(route('docente.dashboard'));
+
+        $this->actingAs($psicoUser)
+            ->get(route('docente.dashboard'))
+            ->assertOk()
+            ->assertSee('REYES SOTO')
+            ->assertSee('Secciones a cargo')
+            ->assertDontSee('Importar Notas');
+
+        $this->actingAs($psicoUser)
+            ->get(route('docente.secciones'))
+            ->assertOk()
+            ->assertSee('Co-tutor (Solo Consulta)')
+            ->assertSee('4to de Primaria');
+
+        // 4. Puede visualizar estudiantes y notas de su sección
+        $this->actingAs($psicoUser)
+            ->get(route('docente.seccion.estudiantes', $this->gradoSeccion->id))
+            ->assertOk()
+            ->assertSee('VARGAS CRUZ, MATEO');
+
+        $this->actingAs($psicoUser)
+            ->get(route('docente.estudiante.notas', [$this->gradoSeccion->id, $est->id]))
+            ->assertOk()
+            ->assertSee('Resuelve problemas')
+            ->assertSee('AD');
+
+        // 5. NO puede subir Excel de notas (ni abrir /importar ni /preview ni /confirmar)
+        $this->actingAs($psicoUser)->get(route('docente.importar'))->assertStatus(403);
+        $this->actingAs($psicoUser)->post(route('docente.importar.preview'))->assertStatus(403);
+        $this->actingAs($psicoUser)->post(route('docente.importar.confirmar'))->assertStatus(403);
+
+        // 6. Tampoco puede ver una sección donde NO es co-tutora
+        $otraSec = GradoSeccion::create([
+            'grado_id' => $this->gradoSeccion->grado_id,
+            'seccion_id' => Seccion::create(['nombre' => 'Z'])->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'activo' => true,
+        ]);
+        $this->actingAs($psicoUser)
+            ->get(route('docente.seccion.estudiantes', $otraSec->id))
+            ->assertStatus(403);
+
+        // 7. Un docente co-tutor tampoco puede importar notas de su sección co-tutoreada
+        $docLibreUser = User::create([
+            'name' => 'Doc Cotutor',
+            'email' => 'doccotutor@test.com',
+            'dni' => '88112233',
+            'password' => bcrypt('password'),
+            'role_id' => $this->docentePrimaria->user->role_id,
+        ]);
+        $docLibre = Docente::create([
+            'user_id' => $docLibreUser->id,
+            'dni' => '88112233',
+            'nombres' => 'JORGE',
+            'apellido_paterno' => 'LUNA',
+            'apellido_materno' => 'PAZ',
+            'nivel' => 'primaria',
+            'tipo' => 'polidocente',
+            'activo' => true,
+        ]);
+        $this->gradoSeccion->update(['cotutor_personal_id' => null, 'cotutor_id' => $docLibre->id]);
+
+        $this->actingAs($docLibreUser)
+            ->get(route('docente.seccion.estudiantes', $this->gradoSeccion->id))
+            ->assertOk();
+        $this->actingAs($docLibreUser)
+            ->get(route('docente.importar'))
+            ->assertStatus(403);
     }
 }

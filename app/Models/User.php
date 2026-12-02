@@ -75,6 +75,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasOne(Directivo::class);
     }
 
+    public function personalApoyo(): HasOne
+    {
+        return $this->hasOne(PersonalApoyo::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role?->nombre === 'admin';
@@ -95,6 +100,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role?->nombre === 'estudiante';
     }
 
+    public function isPersonalApoyo(): bool
+    {
+        return $this->role?->nombre === 'personal_apoyo';
+    }
+
     /**
      * Determina si el usuario tiene permisos de edición/escritura administrativa.
      * Los directivos tienen perfil de SOLO CONSULTA.
@@ -107,6 +117,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function directivoActivo(): ?Directivo
     {
         return Directivo::where('user_id', $this->id)->where('activo', true)->first();
+    }
+
+    public function personalApoyoActivo(): ?PersonalApoyo
+    {
+        return PersonalApoyo::where('user_id', $this->id)->where('activo', true)->first();
     }
 
     public function cargoDirectivo(): ?string

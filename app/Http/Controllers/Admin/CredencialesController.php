@@ -53,7 +53,7 @@ class CredencialesController extends Controller
         $directivos = $directivosQuery->paginate(15, ['*'], 'page_directivos')->appends(array_merge($request->query(), ['tab' => 'directivos']));
 
         // 3. Otro Personal (Personal de Apoyo)
-        $personalQuery = PersonalApoyo::query()->orderByDesc('activo')->orderBy('cargo')->orderBy('apellido_paterno');
+        $personalQuery = PersonalApoyo::with('user')->orderByDesc('activo')->orderBy('cargo')->orderBy('apellido_paterno');
         if ($request->filled('search_personal')) {
             $s = $request->search_personal;
             $personalQuery->where(function ($q) use ($s, $likeOp) {

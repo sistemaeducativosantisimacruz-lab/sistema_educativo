@@ -16,8 +16,11 @@ Route::get('/dashboard', function () {
         'directivo'  => $user->directivoActivo()
                             ? redirect()->route('admin.dashboard')
                             : redirect()->route('profile.edit')->with('warning', 'Tu cargo directivo se encuentra inactivo o desvinculado. Solo tienes acceso a tu perfil de usuario.'),
-        'docente'    => redirect()->route('docente.dashboard'),
-        'estudiante' => redirect()->route('estudiante.dashboard'),
+        'docente'        => redirect()->route('docente.dashboard'),
+        'personal_apoyo' => $user->personalApoyoActivo()
+                            ? redirect()->route('docente.dashboard')
+                            : redirect()->route('profile.edit')->with('warning', 'Tu registro de personal se encuentra inactivo o retirado. Solo tienes acceso a tu perfil de usuario.'),
+        'estudiante'     => redirect()->route('estudiante.dashboard'),
         default      => redirect()->route('login'),
     };
 })->middleware(['auth'])->name('dashboard');

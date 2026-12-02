@@ -78,6 +78,7 @@ class CredencialesTest extends TestCase
 
         Schema::create('personal_apoyo', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->nullable();
             $table->string('dni', 15)->unique();
             $table->string('nombres');
             $table->string('apellido_paterno');
@@ -176,7 +177,18 @@ class CredencialesTest extends TestCase
             'nivel' => 'secundaria',
         ]);
 
+        $personalRole = Role::create(['nombre' => 'personal_apoyo']);
+        $personalUser = User::create([
+            'name' => 'Marco Salas',
+            'email' => null,
+            'dni' => '55555555',
+            'password' => Hash::make('55555555'),
+            'role_id' => $personalRole->id,
+            'must_change_password' => true,
+        ]);
+
         PersonalApoyo::create([
+            'user_id' => $personalUser->id,
             'dni' => '55555555',
             'nombres' => 'MARCO',
             'apellido_paterno' => 'SALAS',

@@ -12,6 +12,7 @@ use App\Models\NotaBimestral;
 use App\Models\Bimestre;
 use App\Models\Curso;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class NotasController extends Controller
 {
@@ -35,12 +36,13 @@ class NotasController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->whereHas('estudiante', function($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('nombres', 'ilike', "%{$search}%")
-                        ->orWhere('apellido_paterno', 'ilike', "%{$search}%")
-                        ->orWhere('apellido_materno', 'ilike', "%{$search}%")
-                        ->orWhere('dni', 'ilike', "%{$search}%");
+            $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->whereHas('estudiante', function($q) use ($search, $likeOp) {
+                $q->where(function ($sub) use ($search, $likeOp) {
+                    $sub->where('nombres', $likeOp, "%{$search}%")
+                        ->orWhere('apellido_paterno', $likeOp, "%{$search}%")
+                        ->orWhere('apellido_materno', $likeOp, "%{$search}%")
+                        ->orWhere('dni', $likeOp, "%{$search}%");
                 });
             });
         }
@@ -56,7 +58,9 @@ class NotasController extends Controller
 
     public function verNotas(Request $request, $grado_seccion_id, $estudiante_id)
     {
-        $docente = Auth::user()->docente;
+        $user = Auth::user();
+        $docente = $user->docente;
+        $personalApoyo = $user->personalApoyo;
         $anoActivo = AnoLectivo::where('activo', true)->first();
 
         if (!$anoActivo) {
@@ -68,11 +72,13 @@ class NotasController extends Controller
 
         $this->authorize('view', $gradoSeccion);
 
-        $esTutor = $gradoSeccion->tutor_id === $docente->id;
+        $esTutor = $docente && $gradoSeccion->tutor_id === $docente->id;
+        $esCotutor = ($docente && $gradoSeccion->cotutor_id === $docente->id)
+            || ($personalApoyo && $gradoSeccion->cotutor_personal_id === $personalApoyo->id);
 
         // Determine which courses the teacher is assigned to for this specific section
         $cursosAsignadosIds = collect();
-        if (!$esTutor) {
+        if (!$esTutor && !$esCotutor && $docente) {
             $cursosAsignadosIds = $docente->asignaciones()
                 ->where('ano_lectivo_id', $anoActivo->id)
                 ->where('grado_seccion_id', $gradoSeccion->id)
@@ -80,8 +86,8 @@ class NotasController extends Controller
                 ->filter();
         }
             
-        // If the teacher is a tutor or polidocente with general assignment, load all courses. Otherwise load only assigned courses.
-        if ($esTutor || ($docente->esPolidocente() && $cursosAsignadosIds->isEmpty()) || $cursosAsignadosIds->isEmpty()) {
+        // Tutor, co-tutor or polidocente with general assignment view all section courses
+        if ($esTutor || $esCotutor || ($docente && $docente->esPolidocente() && $cursosAsignadosIds->isEmpty()) || $cursosAsignadosIds->isEmpty()) {
             $cursos = Curso::where('activo', true)
                            ->where(function($q) use ($gradoSeccion) {
                                $q->where('nivel', $gradoSeccion->grado->nivel)
