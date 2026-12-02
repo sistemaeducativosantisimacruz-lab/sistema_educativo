@@ -179,8 +179,31 @@ class DocenteController extends Controller
             $forzar = $request->boolean('forzar', false);
 
             if (!$esEspecialista && $grado && $grado->nivel === 'primaria' && in_array($grado->orden, [1, 2, 3, 4])) {
+                // Un docente solo puede ser tutor de una sección en el mismo año lectivo
+                $otraTutoria = GradoSeccion::with(['grado', 'seccion'])
+                    ->where('ano_lectivo_id', $anoActivo->id)
+                    ->where('tutor_id', $docente->id)
+                    ->where('id', '!=', $gs_id)
+                    ->first();
+
+                if ($otraTutoria) {
+                    $errores[] = "El docente ya está asignado como tutor en {$otraTutoria->grado?->nombre} \"Sección {$otraTutoria->seccion?->nombre}\". No puede ser tutor de más de una sección.";
+                    continue;
+                }
+
+                if ($gradoSeccion->tutor_id && $gradoSeccion->tutor_id !== $docente->id && !$forzar) {
+                    $tutorActual = Docente::find($gradoSeccion->tutor_id);
+                    $nombreTutorActual = $tutorActual
+                        ? "{$tutorActual->apellido_paterno}, {$tutorActual->nombres}"
+                        : 'otro docente';
+                    $errores[] = "La sección {$grado->nombre} \"Sección {$gradoSeccion->seccion->nombre}\" ya tiene asignado como tutor a '{$nombreTutorActual}'.";
+                    continue;
+                }
+
+                // Remover solo asignaciones polidocentes anteriores (curso_id = null), preservando especialistas (ej. Educación Física)
                 AsignacionDocente::where('grado_seccion_id', $gs_id)
                     ->where('ano_lectivo_id', $anoActivo->id)
+                    ->whereNull('curso_id')
                     ->delete();
                 $gradoSeccion->update(['tutor_id' => $docente->id]);
             } else {

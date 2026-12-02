@@ -16,7 +16,12 @@ class GradoSeccionService
      */
     public function asignarTutoresYCursos(GradoSeccion $gradoSeccione, ?int $nuevoTutorId, ?int $nuevoCotutorId): array
     {
+        $gradoSeccione->loadMissing('grado');
         $grado = $gradoSeccione->grado;
+
+        if (!$grado) {
+            throw new \Exception('No se pudo encontrar el grado correspondiente a la sección seleccionada.');
+        }
 
         // Validar nivel del tutor
         if ($nuevoTutorId) {

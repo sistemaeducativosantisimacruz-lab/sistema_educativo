@@ -36,16 +36,19 @@ class NotasController extends Controller
         if ($request->filled('search')) {
             $search = $request->search;
             $query->whereHas('estudiante', function($q) use ($search) {
-                $q->where('nombres', 'ilike', "%{$search}%")
-                  ->orWhere('apellido_paterno', 'ilike', "%{$search}%")
-                  ->orWhere('apellido_materno', 'ilike', "%{$search}%")
-                  ->orWhere('dni', 'ilike', "%{$search}%");
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('nombres', 'ilike', "%{$search}%")
+                        ->orWhere('apellido_paterno', 'ilike', "%{$search}%")
+                        ->orWhere('apellido_materno', 'ilike', "%{$search}%")
+                        ->orWhere('dni', 'ilike', "%{$search}%");
+                });
             });
         }
 
         $matriculas = $query->get()
+            ->filter(fn($m) => $m->estudiante !== null)
             ->sortBy(function($m) {
-                return $m->estudiante->apellido_paterno . ' ' . $m->estudiante->apellido_materno . ' ' . $m->estudiante->nombres;
+                return ($m->estudiante->apellido_paterno ?? '') . ' ' . ($m->estudiante->apellido_materno ?? '') . ' ' . ($m->estudiante->nombres ?? '');
             });
 
         return view('docente.seccion_estudiantes', compact('gradoSeccion', 'matriculas', 'anoActivo'));
@@ -73,11 +76,12 @@ class NotasController extends Controller
             $cursosAsignadosIds = $docente->asignaciones()
                 ->where('ano_lectivo_id', $anoActivo->id)
                 ->where('grado_seccion_id', $gradoSeccion->id)
-                ->pluck('curso_id');
+                ->pluck('curso_id')
+                ->filter();
         }
             
-        // If the teacher is a tutor, load all courses. If not, load only assigned courses.
-        if ($esTutor || $cursosAsignadosIds->isEmpty()) {
+        // If the teacher is a tutor or polidocente with general assignment, load all courses. Otherwise load only assigned courses.
+        if ($esTutor || ($docente->esPolidocente() && $cursosAsignadosIds->isEmpty()) || $cursosAsignadosIds->isEmpty()) {
             $cursos = Curso::where('activo', true)
                            ->where(function($q) use ($gradoSeccion) {
                                $q->where('nivel', $gradoSeccion->grado->nivel)

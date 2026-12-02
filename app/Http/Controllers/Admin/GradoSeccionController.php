@@ -125,9 +125,9 @@ class GradoSeccionController extends Controller
                          ->with('success', 'Sección asignada al grado exitosamente.');
     }
 
-    public function destroy(GradoSeccion $gradoSeccione)
+    public function destroy(GradoSeccion $gradoSeccion)
     {
-        $gradoSeccione->delete();
+        $gradoSeccion->delete();
         return redirect()->route('admin.grado-secciones.index')
                          ->with('success', 'Sección eliminada correctamente.');
     }
@@ -135,28 +135,28 @@ class GradoSeccionController extends Controller
     /**
      * Devuelve en JSON el tutor y co-tutor actuales de una sección (para el modal AJAX).
      */
-    public function getTutores(GradoSeccion $gradoSeccione)
+    public function getTutores(GradoSeccion $gradoSeccion)
     {
+        $gradoSeccion->load(['grado', 'tutor', 'cotutor']);
+
         $nivelPermitido = auth()->user()?->nivelPermitidoDirectivo();
-        if ($nivelPermitido && $gradoSeccione->grado->nivel !== $nivelPermitido) {
+        if ($nivelPermitido && $gradoSeccion->grado?->nivel !== $nivelPermitido) {
             abort(403, 'No tiene acceso a la información de este nivel.');
         }
 
-        $gradoSeccione->load(['tutor', 'cotutor']);
-
         return response()->json([
-            'tutor_id'       => $gradoSeccione->tutor_id,
-            'cotutor_id'     => $gradoSeccione->cotutor_id,
-            'tutor_nombre'   => $gradoSeccione->tutor
-                ? $gradoSeccione->tutor->apellido_paterno . ' ' . $gradoSeccione->tutor->apellido_materno . ', ' . $gradoSeccione->tutor->nombres
+            'tutor_id'       => $gradoSeccion->tutor_id,
+            'cotutor_id'     => $gradoSeccion->cotutor_id,
+            'tutor_nombre'   => $gradoSeccion->tutor
+                ? $gradoSeccion->tutor->apellido_paterno . ' ' . $gradoSeccion->tutor->apellido_materno . ', ' . $gradoSeccion->tutor->nombres
                 : null,
-            'cotutor_nombre' => $gradoSeccione->cotutor
-                ? $gradoSeccione->cotutor->apellido_paterno . ' ' . $gradoSeccione->cotutor->apellido_materno . ', ' . $gradoSeccione->cotutor->nombres
+            'cotutor_nombre' => $gradoSeccion->cotutor
+                ? $gradoSeccion->cotutor->apellido_paterno . ' ' . $gradoSeccion->cotutor->apellido_materno . ', ' . $gradoSeccion->cotutor->nombres
                 : null,
         ]);
     }
 
-    public function updateTutores(Request $request, GradoSeccion $gradoSeccione)
+    public function updateTutores(Request $request, GradoSeccion $gradoSeccion)
     {
         $request->validate([
             'tutor_id'   => ['nullable', Rule::exists('docentes', 'id')->where('activo', true)],
@@ -167,21 +167,17 @@ class GradoSeccionController extends Controller
             'cotutor_id.different' => 'El Co-tutor debe ser distinto al Tutor principal.',
         ]);
 
-        $gradoSeccione->load('grado');
-        $grado = $gradoSeccione->grado;
+        $gradoSeccion->load('grado');
 
         $nuevoTutorId = $request->tutor_id ? (int) $request->tutor_id : null;
         $nuevoCotutorId = $request->cotutor_id ? (int) $request->cotutor_id : null;
 
         try {
-            $resultado = $this->gradoSeccionService->asignarTutoresYCursos($gradoSeccione, $nuevoTutorId, $nuevoCotutorId);
+            $resultado = $this->gradoSeccionService->asignarTutoresYCursos($gradoSeccion, $nuevoTutorId, $nuevoCotutorId);
             return redirect()->route('admin.grado-secciones.index')->with('success', $resultado['mensaje']);
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
         }
-
-        return redirect()->route('admin.grado-secciones.index')
-            ->with('success', $mensaje);
     }
 
     public function detalle(GradoSeccion $gradoSeccion)
@@ -356,6 +352,45 @@ class GradoSeccionController extends Controller
         $gradoSeccion->load('grado');
         $anoLectivoId = $gradoSeccion->ano_lectivo_id;
 
+        // Pre-validación de docentes y unicidad de tutoría antes de persistir
+        foreach ($request->asignaciones as $item) {
+            $cursoId   = $item['curso_id'];
+            $docenteId = $item['docente_id'] ?? null;
+            if (!$docenteId) continue;
+
+            $docenteModel = \App\Models\Docente::find($docenteId);
+            if (!$docenteModel || !$docenteModel->activo) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No se puede asignar un docente que se encuentra en estado retirado.'
+                ], 422);
+            }
+
+            $cursoObj = \App\Models\Curso::find($cursoId);
+            $isTutoria = $cursoObj && (stripos($cursoObj->nombre, 'tutoría') !== false || stripos($cursoObj->nombre, 'tutoria') !== false);
+
+            if ($isTutoria) {
+                if ($gradoSeccion->grado && $docenteModel->nivel !== $gradoSeccion->grado->nivel) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El docente tutor debe pertenecer al mismo nivel educativo que la sección.'
+                    ], 422);
+                }
+
+                $yaEsTutorEnOtra = GradoSeccion::where('ano_lectivo_id', $anoLectivoId)
+                    ->where('tutor_id', $docenteId)
+                    ->where('id', '!=', $gradoSeccion->id)
+                    ->exists();
+
+                if ($yaEsTutorEnOtra) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'El docente seleccionado ya está asignado como tutor en otra sección.'
+                    ], 422);
+                }
+            }
+        }
+
         foreach ($request->asignaciones as $item) {
             $cursoId   = $item['curso_id'];
             $docenteId = $item['docente_id'] ?? null;
@@ -377,13 +412,6 @@ class GradoSeccionController extends Controller
             // Crear nueva si hay docente seleccionado
             if ($docenteId) {
                 $docenteModel = \App\Models\Docente::find($docenteId);
-                if (!$docenteModel || !$docenteModel->activo) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No se puede asignar un docente que se encuentra en estado retirado.'
-                    ], 422);
-                }
-
                 $skipCrear = false;
                 
                 // Si es polidocencia, el tutor ya tiene los cursos (excepto Educación Física y Tutoría, que requieren manejo explícito)
@@ -404,7 +432,6 @@ class GradoSeccionController extends Controller
                     ]);
 
                     // Agregar el curso a docente_cursos si no lo tiene
-                    $docenteModel = \App\Models\Docente::find($docenteId);
                     if ($docenteModel) {
                         $docenteModel->cursos()->syncWithoutDetaching([$cursoId]);
                     }

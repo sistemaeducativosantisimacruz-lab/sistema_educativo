@@ -103,7 +103,14 @@
                         body: JSON.stringify(payload)
                     });
                     
-                    if (!res.ok) throw new Error('Error al guardar');
+                    if (!res.ok) {
+                        let errMsg = 'Ocurrió un error al guardar los docentes.';
+                        try {
+                            const errData = await res.json();
+                            if (errData && errData.message) errMsg = errData.message;
+                        } catch(_) {}
+                        throw new Error(errMsg);
+                    }
                     
                     this.detalleData.cursos_con_docentes.forEach(c => {
                         if (c.docente_id) {
@@ -118,7 +125,7 @@
                     Swal.fire({
                         icon: 'error',
                         title: 'Error',
-                        text: 'Ocurrió un error al guardar los docentes.',
+                        text: e.message || 'Ocurrió un error al guardar los docentes.',
                         confirmButtonColor: '#000000',
                         confirmButtonText: 'Entendido'
                     });
