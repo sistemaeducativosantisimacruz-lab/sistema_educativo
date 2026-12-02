@@ -103,7 +103,7 @@
                                                                     </svg>
                                                                     <span>
                                                                         <strong class="text-gray-700">Cotutor:</strong> 
-                                                                        {{ $seccion->cotutor ? ($seccion->cotutor->apellido_paterno . ' ' . $seccion->cotutor->apellido_materno . ', ' . $seccion->cotutor->nombres) : 'No asignado' }}
+                                                                        {{ $seccion->cotutor_efectivo ? ($seccion->cotutor_efectivo->apellido_paterno . ' ' . $seccion->cotutor_efectivo->apellido_materno . ', ' . $seccion->cotutor_efectivo->nombres) : 'No asignado' }}
                                                                     </span>
                                                                 </div>
                                                             </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Docente;
 use App\Models\Directivo;
+use App\Models\PersonalApoyo;
 use App\Models\Curso;
 use App\Models\Grado;
 use App\Models\User;
@@ -77,7 +78,35 @@ class DocenteController extends Controller
         $grados   = Grado::orderBy('orden')->get();
         $directivos = Directivo::orderBy('cargo')->orderBy('apellidos')->get();
 
-        return view('admin.docentes.index', compact('docentes', 'cursos', 'grados', 'directivos'));
+        $personalQuery = PersonalApoyo::query();
+        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        if ($request->filled('search_personal')) {
+            $sp = $request->search_personal;
+            $personalQuery->where(function ($q) use ($sp, $likeOp) {
+                $q->where('dni', $likeOp, "%{$sp}%")
+                  ->orWhere('nombres', $likeOp, "%{$sp}%")
+                  ->orWhere('apellido_paterno', $likeOp, "%{$sp}%")
+                  ->orWhere('apellido_materno', $likeOp, "%{$sp}%");
+            });
+        }
+        if ($request->filled('cargo_personal')) {
+            $personalQuery->where('cargo', $request->cargo_personal);
+        }
+        $personalApoyo = $personalQuery
+            ->orderByDesc('activo')
+            ->orderBy('cargo')
+            ->orderBy('apellido_paterno')
+            ->get();
+        $cargosPersonalApoyo = PersonalApoyo::CARGOS;
+
+        return view('admin.docentes.index', compact(
+            'docentes',
+            'cursos',
+            'grados',
+            'directivos',
+            'personalApoyo',
+            'cargosPersonalApoyo'
+        ));
     }
 
     public function store(StoreDocenteRequest $request)

@@ -22,6 +22,7 @@ class CursoController extends Controller
             'matriculas.gradoSeccion.seccion',
             'matriculas.gradoSeccion.tutor.cursos',
             'matriculas.gradoSeccion.cotutor.cursos',
+            'matriculas.gradoSeccion.cotutorPersonal',
             'matriculas.gradoSeccion.asignacionesDocente.docente',
             'matriculas.gradoSeccion.asignacionesDocente.curso',
             'matriculas.anoLectivo',
@@ -95,14 +96,16 @@ class CursoController extends Controller
                     ]);
                 }
 
-                if ($gs->cotutor) {
-                    $asignCotutor = AsignacionDocente::where('docente_id', $gs->cotutor_id)
-                        ->where('grado_seccion_id', $gs->id)
-                        ->first();
+                if ($gs->cotutor_efectivo) {
+                    $asignCotutor = $gs->cotutor_id
+                        ? AsignacionDocente::where('docente_id', $gs->cotutor_id)
+                            ->where('grado_seccion_id', $gs->id)
+                            ->first()
+                        : null;
 
                     $docentes->push([
                         'tipo'         => 'Co-tutor',
-                        'docente'      => $gs->cotutor,
+                        'docente'      => $gs->cotutor_efectivo,
                         'curso'        => $asignCotutor ? $asignCotutor->curso : null,
                         'asignacion_id' => $asignCotutor?->id,
                     ]);

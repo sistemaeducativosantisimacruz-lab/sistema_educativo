@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GradoSeccion;
 use App\Models\Docente;
+use App\Models\PersonalApoyo;
 use App\Models\Curso;
 use App\Models\AsignacionDocente;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ class GradoSeccionService
      * Asigna tutor y co-tutor a una sección, y gestiona automáticamente 
      * los cursos de tutoría o especialidades de primaria polidocente.
      */
-    public function asignarTutoresYCursos(GradoSeccion $gradoSeccione, ?int $nuevoTutorId, ?int $nuevoCotutorId): array
+    public function asignarTutoresYCursos(GradoSeccion $gradoSeccione, ?int $nuevoTutorId, ?int $nuevoCotutorId, ?int $nuevoCotutorPersonalId = null): array
     {
         $gradoSeccione->loadMissing('grado');
         $grado = $gradoSeccione->grado;
@@ -40,11 +41,31 @@ class GradoSeccionService
             }
         }
 
-        // Validar nivel del co-tutor
+        // Validar co-tutor (docente o personal de apoyo CIST / Psicólogo(a))
+        if ($nuevoCotutorId && $nuevoCotutorPersonalId) {
+            throw new \Exception('Solo puede asignar un co-tutor por sección.');
+        }
+
         if ($nuevoCotutorId) {
             $cotutor = Docente::find($nuevoCotutorId);
             if ($cotutor && $cotutor->nivel !== $grado->nivel) {
                 throw new \Exception('El co-tutor debe pertenecer al mismo nivel educativo que la sección.');
+            }
+
+            $esTutorEnOtraSeccion = GradoSeccion::where('ano_lectivo_id', $gradoSeccione->ano_lectivo_id)
+                ->where('tutor_id', $nuevoCotutorId)
+                ->where('id', '!=', $gradoSeccione->id)
+                ->exists();
+
+            if ($esTutorEnOtraSeccion) {
+                throw new \Exception('El docente seleccionado ya está asignado como tutor en otra sección y no puede ser co-tutor.');
+            }
+        }
+
+        if ($nuevoCotutorPersonalId) {
+            $cotutorPersonal = PersonalApoyo::find($nuevoCotutorPersonalId);
+            if (!$cotutorPersonal || !$cotutorPersonal->puedeSerCotutor()) {
+                throw new \Exception('El personal seleccionado no está activo o su cargo no permite ser co-tutor (solo CIST o Psicólogo(a)).');
             }
         }
 
@@ -180,8 +201,9 @@ class GradoSeccionService
             }
 
             $gradoSeccione->update([
-                'tutor_id'   => $nuevoTutorId,
-                'cotutor_id' => $nuevoCotutorId,
+                'tutor_id'            => $nuevoTutorId,
+                'cotutor_id'          => $nuevoCotutorId,
+                'cotutor_personal_id' => $nuevoCotutorPersonalId,
             ]);
 
             DB::commit();

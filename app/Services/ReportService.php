@@ -171,7 +171,7 @@ class ReportService
 
     public function getSeccionesReport(AnoLectivo $anoActivo, Request $request)
     {
-        $seccionesQuery = GradoSeccion::with(['grado', 'seccion', 'tutor', 'cotutor'])
+        $seccionesQuery = GradoSeccion::with(['grado', 'seccion', 'tutor', 'cotutor', 'cotutorPersonal'])
             ->join('secciones', 'grado_secciones.seccion_id', '=', 'secciones.id')
             ->join('grados as g_ord', 'grado_secciones.grado_id', '=', 'g_ord.id')
             ->where('grado_secciones.ano_lectivo_id', $anoActivo->id)

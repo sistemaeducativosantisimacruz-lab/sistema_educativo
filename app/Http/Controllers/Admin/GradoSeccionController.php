@@ -10,8 +10,10 @@ use App\Models\AnoLectivo;
 use App\Models\AsignacionDocente;
 use App\Models\Curso;
 use App\Models\Docente;
+use App\Models\PersonalApoyo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class GradoSeccionController extends Controller
 {
@@ -29,7 +31,7 @@ class GradoSeccionController extends Controller
         
         $gradoSecciones = collect();
         if ($anoActivo) {
-            $query = GradoSeccion::with(['grado', 'seccion', 'tutor', 'cotutor'])
+            $query = GradoSeccion::with(['grado', 'seccion', 'tutor', 'cotutor', 'cotutorPersonal'])
                 ->withCount('matriculas')
                 ->where('ano_lectivo_id', $anoActivo->id);
 
@@ -72,6 +74,12 @@ class GradoSeccionController extends Controller
         }
         $docentes = $docentesQuery->get();
 
+        $cotutoresPersonal = PersonalApoyo::activos()
+            ->elegiblesCotutor()
+            ->orderBy('apellido_paterno')
+            ->orderBy('nombres')
+            ->get();
+
         $assignedTutors = [];
         if ($anoActivo) {
             $assignedTutors = GradoSeccion::where('ano_lectivo_id', $anoActivo->id)
@@ -81,7 +89,7 @@ class GradoSeccionController extends Controller
 
         $gradoSeccionesAgrupadas = $gradoSecciones->groupBy('grado_id');
 
-        return view('admin.grado-secciones.index', compact('gradoSecciones', 'gradoSeccionesAgrupadas', 'anoActivo', 'grados', 'secciones', 'docentes', 'assignedTutors'));
+        return view('admin.grado-secciones.index', compact('gradoSecciones', 'gradoSeccionesAgrupadas', 'anoActivo', 'grados', 'secciones', 'docentes', 'cotutoresPersonal', 'assignedTutors'));
     }
 
     public function create()
@@ -137,21 +145,30 @@ class GradoSeccionController extends Controller
      */
     public function getTutores(GradoSeccion $gradoSeccion)
     {
-        $gradoSeccion->load(['grado', 'tutor', 'cotutor']);
+        $gradoSeccion->load(['grado', 'tutor', 'cotutor', 'cotutorPersonal']);
 
         $nivelPermitido = auth()->user()?->nivelPermitidoDirectivo();
         if ($nivelPermitido && $gradoSeccion->grado?->nivel !== $nivelPermitido) {
             abort(403, 'No tiene acceso a la información de este nivel.');
         }
 
+        $cotutorEfectivo = $gradoSeccion->cotutor_efectivo;
+        $cotutorValue = null;
+        if ($gradoSeccion->cotutor_personal_id) {
+            $cotutorValue = 'personal:' . $gradoSeccion->cotutor_personal_id;
+        } elseif ($gradoSeccion->cotutor_id) {
+            $cotutorValue = 'docente:' . $gradoSeccion->cotutor_id;
+        }
+
         return response()->json([
             'tutor_id'       => $gradoSeccion->tutor_id,
-            'cotutor_id'     => $gradoSeccion->cotutor_id,
+            'cotutor_id'     => $cotutorValue,
             'tutor_nombre'   => $gradoSeccion->tutor
                 ? $gradoSeccion->tutor->apellido_paterno . ' ' . $gradoSeccion->tutor->apellido_materno . ', ' . $gradoSeccion->tutor->nombres
                 : null,
-            'cotutor_nombre' => $gradoSeccion->cotutor
-                ? $gradoSeccion->cotutor->apellido_paterno . ' ' . $gradoSeccion->cotutor->apellido_materno . ', ' . $gradoSeccion->cotutor->nombres
+            'cotutor_nombre' => $cotutorEfectivo
+                ? $cotutorEfectivo->apellido_paterno . ' ' . $cotutorEfectivo->apellido_materno . ', ' . $cotutorEfectivo->nombres
+                  . ($cotutorEfectivo instanceof PersonalApoyo ? " ({$cotutorEfectivo->cargo})" : '')
                 : null,
         ]);
     }
@@ -159,21 +176,68 @@ class GradoSeccionController extends Controller
     public function updateTutores(Request $request, GradoSeccion $gradoSeccion)
     {
         $request->validate([
-            'tutor_id'   => ['nullable', Rule::exists('docentes', 'id')->where('activo', true)],
-            'cotutor_id' => ['nullable', 'different:tutor_id', Rule::exists('docentes', 'id')->where('activo', true)],
+            'tutor_id' => ['nullable', Rule::exists('docentes', 'id')->where('activo', true)],
         ], [
             'tutor_id.exists' => 'El docente seleccionado como tutor está retirado o no existe.',
-            'cotutor_id.exists' => 'El docente seleccionado como co-tutor está retirado o no existe.',
-            'cotutor_id.different' => 'El Co-tutor debe ser distinto al Tutor principal.',
         ]);
 
         $gradoSeccion->load('grado');
 
         $nuevoTutorId = $request->tutor_id ? (int) $request->tutor_id : null;
-        $nuevoCotutorId = $request->cotutor_id ? (int) $request->cotutor_id : null;
+        $nuevoCotutorId = null;
+        $nuevoCotutorPersonalId = null;
+
+        $rawCotutor = $request->input('cotutor_id');
+        if ($rawCotutor !== null && $rawCotutor !== '') {
+            $rawCotutor = (string) $rawCotutor;
+
+            if (str_starts_with($rawCotutor, 'personal:')) {
+                $personalId = (int) substr($rawCotutor, 9);
+                $personal = $personalId > 0 ? PersonalApoyo::find($personalId) : null;
+
+                if (!$personal || !$personal->puedeSerCotutor()) {
+                    throw ValidationException::withMessages([
+                        'cotutor_id' => 'El personal seleccionado no está activo o su cargo no permite ser co-tutor (solo CIST o Psicólogo(a)).',
+                    ]);
+                }
+
+                $nuevoCotutorPersonalId = $personalId;
+            } else {
+                $docenteIdStr = str_starts_with($rawCotutor, 'docente:')
+                    ? substr($rawCotutor, 8)
+                    : $rawCotutor;
+
+                if (!ctype_digit($docenteIdStr)) {
+                    throw ValidationException::withMessages([
+                        'cotutor_id' => 'El co-tutor seleccionado no es válido.',
+                    ]);
+                }
+
+                $docenteId = (int) $docenteIdStr;
+                if ($nuevoTutorId && $docenteId === $nuevoTutorId) {
+                    throw ValidationException::withMessages([
+                        'cotutor_id' => 'El Co-tutor debe ser distinto al Tutor principal.',
+                    ]);
+                }
+
+                $existeDocente = Docente::where('id', $docenteId)->where('activo', true)->exists();
+                if (!$existeDocente) {
+                    throw ValidationException::withMessages([
+                        'cotutor_id' => 'El docente seleccionado como co-tutor está retirado o no existe.',
+                    ]);
+                }
+
+                $nuevoCotutorId = $docenteId;
+            }
+        }
 
         try {
-            $resultado = $this->gradoSeccionService->asignarTutoresYCursos($gradoSeccion, $nuevoTutorId, $nuevoCotutorId);
+            $resultado = $this->gradoSeccionService->asignarTutoresYCursos(
+                $gradoSeccion,
+                $nuevoTutorId,
+                $nuevoCotutorId,
+                $nuevoCotutorPersonalId
+            );
             return redirect()->route('admin.grado-secciones.index')->with('success', $resultado['mensaje']);
         } catch (\Exception $e) {
             return back()->with('error', $e->getMessage());
@@ -192,6 +256,7 @@ class GradoSeccionController extends Controller
             'seccion',
             'tutor',
             'cotutor',
+            'cotutorPersonal',
             'matriculas.estudiante',
             'asignacionesDocente.docente',
             'asignacionesDocente.curso',
@@ -315,10 +380,12 @@ class GradoSeccionController extends Controller
             'nombre_completo' => $gradoSeccion->tutor->apellido_paterno . ' ' . $gradoSeccion->tutor->apellido_materno . ', ' . $gradoSeccion->tutor->nombres,
         ] : null;
 
-        $cotutorData = $gradoSeccion->cotutor ? [
-            'id'              => $gradoSeccion->cotutor->id,
-            'dni'             => $gradoSeccion->cotutor->dni ?? null,
-            'nombre_completo' => $gradoSeccion->cotutor->apellido_paterno . ' ' . $gradoSeccion->cotutor->apellido_materno . ', ' . $gradoSeccion->cotutor->nombres,
+        $cotutorEfectivo = $gradoSeccion->cotutor_efectivo;
+        $cotutorData = $cotutorEfectivo ? [
+            'id'              => $cotutorEfectivo->id,
+            'dni'             => $cotutorEfectivo->dni ?? null,
+            'cargo'           => $cotutorEfectivo instanceof PersonalApoyo ? $cotutorEfectivo->cargo : null,
+            'nombre_completo' => $cotutorEfectivo->apellido_paterno . ' ' . $cotutorEfectivo->apellido_materno . ', ' . $cotutorEfectivo->nombres,
         ] : null;
 
         $anoLectivoModel = AnoLectivo::find($gradoSeccion->ano_lectivo_id);
@@ -449,6 +516,7 @@ class GradoSeccionController extends Controller
             'seccion',
             'tutor',
             'cotutor',
+            'cotutorPersonal',
             'matriculas.estudiante',
         ]);
 
@@ -477,7 +545,7 @@ class GradoSeccionController extends Controller
             new \App\Exports\SeccionAlumnosExport(
                 $seccionNombre,
                 $gradoSeccion->tutor,
-                $gradoSeccion->cotutor,
+                $gradoSeccion->cotutor_efectivo,
                 $estudiantes,
                 $anio
             ),

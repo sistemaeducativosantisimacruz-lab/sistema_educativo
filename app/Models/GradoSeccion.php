@@ -13,7 +13,7 @@ class GradoSeccion extends Model
 
     protected $table = 'grado_secciones';
 
-    protected $fillable = ['grado_id', 'seccion_id', 'ano_lectivo_id', 'activo', 'tutor_id', 'cotutor_id'];
+    protected $fillable = ['grado_id', 'seccion_id', 'ano_lectivo_id', 'activo', 'tutor_id', 'cotutor_id', 'cotutor_personal_id'];
 
     protected function casts(): array
     {
@@ -55,5 +55,18 @@ class GradoSeccion extends Model
     public function cotutor(): BelongsTo
     {
         return $this->belongsTo(Docente::class, 'cotutor_id');
+    }
+
+    public function cotutorPersonal(): BelongsTo
+    {
+        return $this->belongsTo(PersonalApoyo::class, 'cotutor_personal_id');
+    }
+
+    /**
+     * Devuelve el co-tutor efectivo de la sección (Docente o Personal de Apoyo CIST/Psicólogo).
+     */
+    public function getCotutorEfectivoAttribute(): Docente|PersonalApoyo|null
+    {
+        return $this->cotutor ?? $this->cotutorPersonal;
     }
 }

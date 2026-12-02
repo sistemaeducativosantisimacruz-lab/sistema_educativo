@@ -17,6 +17,7 @@
         detalleData: { seccion_nombre: '', estudiantes: [], docentes: [], cursos_con_docentes: [] },
         selectedGs: null,
         docentes: {{ $docentes->toJson() }},
+        cotutoresPersonal: {{ ($cotutoresPersonal ?? collect())->toJson() }},
         assignedTutors: {{ json_encode($assignedTutors ?? []) }},
         /* Estado para el modal de tutores */
         originalTutorId: null,
@@ -152,6 +153,9 @@
             if (!this.selectedGs) return [];
             return this.docentes.filter(d => {
                 if (d.nivel !== this.selectedGs.nivel) return false;
+                if (this.nuevoTutorId && String(this.nuevoTutorId) === String(d.id)) return false;
+                const assignedGsId = Object.keys(this.assignedTutors).find(id => this.assignedTutors[id] == d.id);
+                if (assignedGsId && String(assignedGsId) !== String(this.selectedGs.id)) return false;
                 return true;
             });
         },
@@ -401,10 +405,13 @@
                                                                         @else
                                                                             <div class="text-xs text-red-500 font-semibold">Sin tutor</div>
                                                                         @endif
-                                                                        @if($gs->cotutor)
+                                                                        @if($gs->cotutor_efectivo)
                                                                             <div class="text-xs text-gray-500 truncate mt-0.5">
                                                                                 <span class="font-bold">Co-tutor:</span>
-                                                                                {{ $gs->cotutor->apellido_paterno }}, {{ $gs->cotutor->nombres }}
+                                                                                {{ $gs->cotutor_efectivo->apellido_paterno }}, {{ $gs->cotutor_efectivo->nombres }}
+                                                                                @if($gs->cotutorPersonal)
+                                                                                    <span class="text-[10px] font-semibold text-teal-700">({{ $gs->cotutorPersonal->cargo }})</span>
+                                                                                @endif
                                                                             </div>
                                                                         @endif
                                                                     </div>
@@ -623,7 +630,8 @@
                                             </div>
                                             <select name="tutor_id"
                                                     class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-yellow-500 rounded-md shadow-sm bg-gray-50"
-                                                    x-model="nuevoTutorId">
+                                                    x-model="nuevoTutorId"
+                                                    @change="if (nuevoCotutorId === 'docente:' + nuevoTutorId) nuevoCotutorId = ''">
                                                 <option value="">-- Sin Tutor --</option>
                                                 <template x-for="docente in availableDocentesTutor" :key="docente.id">
                                                     <option :value="String(docente.id)"
@@ -635,7 +643,7 @@
 
                                         <div class="mb-4">
                                             <label class="block text-sm font-bold text-gray-700 mb-1">
-                                                Docente Co-tutor <span class="font-normal text-gray-400">(Opcional)</span>
+                                                Co-tutor <span class="font-normal text-gray-400">(Docente, CIST o Psicólogo(a) — Opcional)</span>
                                             </label>
                                             <div x-show="cotutorNombreActual && !cotutorCambiando"
                                                  class="mb-2 inline-flex items-center gap-1.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-semibold px-3 py-1">
@@ -648,9 +656,16 @@
                                                     class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-yellow-500 rounded-md shadow-sm bg-indigo-50"
                                                     x-model="nuevoCotutorId">
                                                 <option value="">-- Sin Co-tutor --</option>
-                                                <template x-for="docente in availableDocentesCotutor" :key="docente.id">
-                                                    <option :value="String(docente.id)"
+                                                <option disabled x-show="availableDocentesCotutor.length > 0">── Docentes del nivel ──</option>
+                                                <template x-for="docente in availableDocentesCotutor" :key="'doc-' + docente.id">
+                                                    <option :value="'docente:' + docente.id"
                                                             x-text="docente.apellido_paterno + ' ' + docente.apellido_materno + ', ' + docente.nombres">
+                                                    </option>
+                                                </template>
+                                                <option disabled x-show="cotutoresPersonal.length > 0">── Personal de Apoyo (CIST / Psicólogo) ──</option>
+                                                <template x-for="persona in cotutoresPersonal" :key="'per-' + persona.id">
+                                                    <option :value="'personal:' + persona.id"
+                                                            x-text="persona.apellido_paterno + ' ' + persona.apellido_materno + ', ' + persona.nombres + ' (' + persona.cargo + ')'">
                                                     </option>
                                                 </template>
                                             </select>
@@ -914,6 +929,7 @@
                                 <template x-if="nominaData.cotutor">
                                     <div>
                                         <p class="text-sm font-bold text-gray-800" x-text="nominaData.cotutor.nombre_completo"></p>
+                                        <p class="text-xs text-teal-700 font-semibold mt-0.5" x-show="nominaData.cotutor && nominaData.cotutor.cargo" x-text="nominaData.cotutor ? nominaData.cotutor.cargo : ''"></p>
                                         <p class="text-xs text-indigo-600 mt-0.5" x-show="nominaData.cotutor && nominaData.cotutor.dni" x-text="'DNI: ' + (nominaData.cotutor ? nominaData.cotutor.dni : '')"></p>
                                     </div>
                                 </template>

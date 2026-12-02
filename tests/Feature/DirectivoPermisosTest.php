@@ -82,6 +82,20 @@ class DirectivoPermisosTest extends TestCase
             $table->timestamps();
         });
 
+        Schema::create('personal_apoyo', function (Blueprint $table) {
+            $table->id();
+            $table->string('dni', 15)->unique();
+            $table->string('nombres');
+            $table->string('apellido_paterno');
+            $table->string('apellido_materno');
+            $table->string('celular', 20);
+            $table->string('email')->nullable();
+            $table->string('direccion')->nullable();
+            $table->string('cargo', 60);
+            $table->boolean('activo')->default(true);
+            $table->timestamps();
+        });
+
         Schema::create('grado_secciones', function (Blueprint $table) {
             $table->id();
             $table->foreignId('grado_id');
@@ -89,6 +103,7 @@ class DirectivoPermisosTest extends TestCase
             $table->foreignId('ano_lectivo_id');
             $table->foreignId('tutor_id')->nullable();
             $table->foreignId('cotutor_id')->nullable();
+            $table->foreignId('cotutor_personal_id')->nullable();
             $table->boolean('activo')->default(true);
             $table->timestamps();
         });

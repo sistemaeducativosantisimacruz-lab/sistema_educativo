@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\AnoLectivoController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AdmisionController;
 use App\Http\Controllers\Admin\DirectivoController;
+use App\Http\Controllers\Admin\PersonalApoyoController;
 
 Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password.change'])->prefix('admin')->name('admin.')->group(function () {
 
@@ -104,6 +105,13 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         Route::post('directivos/{directivo}/reemplazar', [DirectivoController::class, 'reemplazar'])->name('directivos.reemplazar');
         Route::post('directivos/{directivo}/quitar', [DirectivoController::class, 'quitar'])->name('directivos.quitar');
         Route::post('directivos/{directivo}/reincorporar', [DirectivoController::class, 'reincorporar'])->name('directivos.reincorporar');
+
+        // Personal de Apoyo / Más Personal (Escritura)
+        Route::post('personal-apoyo', [PersonalApoyoController::class, 'store'])->name('personal-apoyo.store');
+        Route::put('personal-apoyo/{personalApoyo}', [PersonalApoyoController::class, 'update'])->name('personal-apoyo.update');
+        Route::post('personal-apoyo/{personalApoyo}/retirar', [PersonalApoyoController::class, 'retirar'])->name('personal-apoyo.retirar');
+        Route::post('personal-apoyo/{personalApoyo}/reincorporar', [PersonalApoyoController::class, 'reincorporar'])->name('personal-apoyo.reincorporar');
+        Route::delete('personal-apoyo/{personalApoyo}', [PersonalApoyoController::class, 'destroy'])->name('personal-apoyo.destroy');
 
         // Estudiantes (Escritura)
         Route::post('estudiantes', [EstudianteController::class, 'store'])->name('estudiantes.store');

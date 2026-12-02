@@ -9,6 +9,23 @@
         activeTab: '{{ request('tab', session('tab', 'docentes')) }}',
         showModal: false,
         showDirectivoModal: false,
+        showPersonalModal: false,
+        showEditPersonalModal: false,
+        editPersonal: { id: null, cargo: '', dni: '', nombres: '', apellido_paterno: '', apellido_materno: '', celular: '', email: '', direccion: '' },
+        openEditPersonal(p) {
+            this.editPersonal = {
+                id: p.id,
+                cargo: p.cargo || '',
+                dni: p.dni || '',
+                nombres: p.nombres || '',
+                apellido_paterno: p.apellido_paterno || '',
+                apellido_materno: p.apellido_materno || '',
+                celular: p.celular || '',
+                email: p.email || '',
+                direccion: p.direccion || ''
+            };
+            this.showEditPersonalModal = true;
+        },
         nivel: '{{ old('nivel') }}',
         tipo: '{{ old('tipo') }}',
         cursos: {{ $cursos->toJson() }},
@@ -23,7 +40,7 @@
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
                 <div>
                     <h3 class="text-2xl font-bold text-gray-800">Directorio de Personal</h3>
-                    <p class="text-gray-600">Administra a los docentes y al equipo directivo de la institución educativa.</p>
+                    <p class="text-gray-600">Administra a los docentes, al equipo directivo y al personal de apoyo de la institución educativa.</p>
                 </div>
                 @if(auth()->user()->puedeEditar())
                 <div class="flex flex-wrap items-center gap-3">
@@ -34,6 +51,10 @@
                     <button x-show="activeTab === 'directivos'" @click="showDirectivoModal = true" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded shadow transition flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
                         Registrar Directivo
+                    </button>
+                    <button x-show="activeTab === 'personal'" @click="showPersonalModal = true" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-6 rounded shadow transition flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                        Registrar Personal
                     </button>
                 </div>
                 @endif
@@ -67,6 +88,14 @@
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
                     <span>Equipo Directivo</span>
                     <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-800 font-semibold">{{ $directivos->count() }}</span>
+                </button>
+                <button type="button"
+                    @click="activeTab = 'personal'"
+                    :class="activeTab === 'personal' ? 'border-teal-600 text-teal-700 font-bold bg-teal-50/50' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 font-medium'"
+                    class="flex items-center gap-2 py-3 px-6 border-b-2 text-sm transition rounded-t-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                    <span>Más Personal</span>
+                    <span class="ml-1 px-2 py-0.5 text-xs rounded-full bg-teal-100 text-teal-800 font-semibold">{{ $personalApoyo->count() }}</span>
                 </button>
             </div>
 
@@ -454,6 +483,179 @@
                     </div>
                 </div>
             </div> {{-- Fin Sección: Equipo Directivo --}}
+
+            {{-- ─── Sección: Más Personal ─────────────────────────────────── --}}
+            <div x-show="activeTab === 'personal'" style="display: none;">
+                {{-- Banner informativo --}}
+                <div class="bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 rounded-lg p-4 mb-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3">
+                        <div class="p-2.5 bg-teal-100 text-teal-700 rounded-lg shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-800">Personal Complementario y de Apoyo</h4>
+                            <p class="text-xs text-gray-600">Registra a CIST, Psicólogo(a), Personal de mantenimiento y Auxiliares. El personal con cargo de <strong>CIST</strong> o <strong>Psicólogo(a)</strong> podrá ser asignado como <strong>Co-tutor</strong> en Secciones y Aulas.</p>
+                        </div>
+                    </div>
+                    @if(auth()->user()->puedeEditar())
+                        <button @click="showPersonalModal = true" class="inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded-lg shadow transition text-xs shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                            + Nuevo Personal
+                        </button>
+                    @endif
+                </div>
+
+                {{-- Filtros de Más Personal --}}
+                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6 border border-gray-200">
+                    <div class="p-4">
+                        <form action="{{ route('admin.docentes.index') }}" method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                            <input type="hidden" name="tab" value="personal">
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Buscar (DNI o Nombres)</label>
+                                <input type="text" name="search_personal" value="{{ request('search_personal') }}" placeholder="Ej. 45678912 o Apellidos..." class="w-full text-sm border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-600 uppercase mb-1">Cargo</label>
+                                <select name="cargo_personal" class="w-full text-sm border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500">
+                                    <option value="">Todos los cargos</option>
+                                    @foreach($cargosPersonalApoyo as $cargoVal => $cargoLabel)
+                                        <option value="{{ $cargoVal }}" {{ request('cargo_personal') === $cargoVal ? 'selected' : '' }}>{{ $cargoLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-4 rounded text-sm transition flex-1">Filtrar</button>
+                                <a href="{{ route('admin.docentes.index', ['tab' => 'personal']) }}" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-3 rounded text-sm transition text-center">Limpiar</a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                {{-- Tabla de Más Personal --}}
+                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg border border-gray-200">
+                    <div class="p-0 text-gray-900">
+                        @if($personalApoyo->isEmpty())
+                            <div class="text-center py-12 text-gray-500 bg-gray-50">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="mx-auto h-12 w-12 text-gray-400 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                <p class="font-bold text-gray-700 text-base mb-1">No hay personal de apoyo registrado</p>
+                                @if(auth()->user()->puedeEditar())
+                                    <p class="text-xs text-gray-500 mb-4">Haga clic en el botón para registrar CIST, Psicólogo(a), Personal de mantenimiento o Auxiliares.</p>
+                                    <button @click="showPersonalModal = true" class="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 px-5 rounded-lg shadow transition text-sm">
+                                        + Registrar Personal
+                                    </button>
+                                @endif
+                            </div>
+                        @else
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                    <thead class="bg-gray-50">
+                                        <tr>
+                                            <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Cargo</th>
+                                            <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">DNI</th>
+                                            <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Apellidos y Nombres</th>
+                                            <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Contacto</th>
+                                            <th class="px-5 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Dirección</th>
+                                            <th class="px-5 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Estado</th>
+                                            <th class="px-5 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-white divide-y divide-gray-200">
+                                        @foreach($personalApoyo as $persona)
+                                            <tr class="hover:bg-gray-50 transition {{ !$persona->activo ? 'opacity-65 bg-gray-50/70' : '' }}">
+                                                <td class="px-5 py-3.5 whitespace-nowrap">
+                                                    <span class="px-2.5 py-1 inline-flex text-xs leading-5 font-bold rounded-full
+                                                        @if($persona->cargo === 'CIST') bg-sky-100 text-sky-800 border border-sky-200
+                                                        @elseif($persona->cargo === 'Psicólogo(a)') bg-purple-100 text-purple-800 border border-purple-200
+                                                        @elseif($persona->cargo === 'Personal de mantenimiento') bg-amber-100 text-amber-800 border border-amber-200
+                                                        @else bg-teal-100 text-teal-800 border border-teal-200 @endif">
+                                                        {{ $cargosPersonalApoyo[$persona->cargo] ?? $persona->cargo }}
+                                                    </span>
+                                                    @if(in_array($persona->cargo, \App\Models\PersonalApoyo::CARGOS_COTUTOR, true) && $persona->activo)
+                                                        <div class="mt-1">
+                                                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Apto Co-tutor</span>
+                                                        </div>
+                                                    @endif
+                                                </td>
+                                                <td class="px-5 py-3.5 whitespace-nowrap font-mono text-gray-700 font-semibold">
+                                                    {{ $persona->dni }}
+                                                </td>
+                                                <td class="px-5 py-3.5 font-bold text-gray-900">
+                                                    {{ $persona->nombre_completo }}
+                                                </td>
+                                                <td class="px-5 py-3.5 text-xs text-gray-600">
+                                                    <div class="font-medium text-gray-800">{{ $persona->celular }}</div>
+                                                    @if($persona->email)
+                                                        <div class="text-gray-500">{{ $persona->email }}</div>
+                                                    @endif
+                                                </td>
+                                                <td class="px-5 py-3.5 text-xs text-gray-600 max-w-[200px] truncate" title="{{ $persona->direccion }}">
+                                                    {{ $persona->direccion ?: '—' }}
+                                                </td>
+                                                <td class="px-5 py-3.5 whitespace-nowrap text-center">
+                                                    @if($persona->activo)
+                                                        <span class="px-2.5 py-1 inline-flex text-xs leading-4 font-bold rounded-full bg-green-100 text-green-800 border border-green-200">Activo</span>
+                                                    @else
+                                                        <span class="px-2.5 py-1 inline-flex text-xs leading-4 font-bold rounded-full bg-red-100 text-red-800 border border-red-200">Retirado</span>
+                                                    @endif
+                                                </td>
+                                                <td class="px-5 py-3.5 whitespace-nowrap text-right text-sm font-medium">
+                                                    @if(auth()->user()->puedeEditar())
+                                                        <div class="flex items-center justify-end gap-1.5">
+                                                            <button type="button"
+                                                                @click="openEditPersonal(@js([
+                                                                    'id' => $persona->id,
+                                                                    'cargo' => $persona->cargo,
+                                                                    'dni' => $persona->dni,
+                                                                    'nombres' => $persona->nombres,
+                                                                    'apellido_paterno' => $persona->apellido_paterno,
+                                                                    'apellido_materno' => $persona->apellido_materno,
+                                                                    'celular' => $persona->celular,
+                                                                    'email' => $persona->email,
+                                                                    'direccion' => $persona->direccion,
+                                                                ]))"
+                                                                class="inline-block bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold px-2.5 py-1.5 rounded border border-blue-200 transition shadow-sm text-xs">
+                                                                Editar
+                                                            </button>
+                                                            @if($persona->activo)
+                                                                <form action="{{ route('admin.personal-apoyo.retirar', $persona) }}" method="POST" class="inline" onsubmit="return confirm('¿Desea dar de baja / retirar a este personal? Si es co-tutor de alguna sección, será desvinculado.');">
+                                                                    @csrf
+                                                                    <button type="submit" class="inline-block bg-amber-50 text-amber-800 hover:bg-amber-100 font-bold px-2.5 py-1.5 rounded border border-amber-200 transition shadow-sm text-xs">
+                                                                        Retirar
+                                                                    </button>
+                                                                </form>
+                                                            @else
+                                                                <form action="{{ route('admin.personal-apoyo.reincorporar', $persona) }}" method="POST" class="inline">
+                                                                    @csrf
+                                                                    <button type="submit" class="inline-block bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold px-2.5 py-1.5 rounded border border-emerald-200 transition shadow-sm text-xs">
+                                                                        Reincorporar
+                                                                    </button>
+                                                                </form>
+                                                            @endif
+                                                            <form action="{{ route('admin.personal-apoyo.destroy', $persona) }}" method="POST" class="inline" onsubmit="return confirm('¿Está seguro de eliminar permanentemente a este integrante del personal?');">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <button type="submit" class="inline-block bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold px-2.5 py-1.5 rounded border border-rose-200 transition shadow-sm text-xs">
+                                                                    Eliminar
+                                                                </button>
+                                                            </form>
+                                                        </div>
+                                                    @else
+                                                        <span class="text-xs text-gray-400 italic">Solo lectura</span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div> {{-- Fin Sección: Más Personal --}}
         </div>
 
         @if(auth()->user()->puedeEditar())
@@ -1193,6 +1395,280 @@
                 </div>
             </div>
         </div>
+
+        {{-- ─── Modal: Registrar Más Personal ─────────────────────────── --}}
+        <div x-show="showPersonalModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-personal-title" role="dialog" aria-modal="true" x-cloak>
+            <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                <div x-show="showPersonalModal"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                     class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" @click="showPersonalModal = false" aria-hidden="true"></div>
+
+                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+                <div x-show="showPersonalModal"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-xl sm:w-full">
+
+                    <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4 border-b">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="p-2 bg-teal-100 text-teal-700 rounded-lg">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="text-xl leading-6 font-bold text-gray-900" id="modal-personal-title">Registrar Personal de Apoyo</h3>
+                                <p class="text-xs text-gray-500">Complete los datos del colaborador. Correo y dirección son opcionales.</p>
+                            </div>
+                        </div>
+
+                        <form action="{{ route('admin.personal-apoyo.store') }}" method="POST" id="crearPersonalForm" class="mt-4">
+                            @csrf
+                            <input type="hidden" name="_form_source" value="personal_store">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="md:col-span-2">
+                                    <label for="personal_cargo" class="block text-sm font-bold text-gray-700">Cargo *</label>
+                                    <select name="cargo" id="personal_cargo" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 @if(old('_form_source') === 'personal_store' && $errors->has('cargo')) border-red-500 @endif">
+                                        <option value="">Seleccione un cargo...</option>
+                                        @foreach($cargosPersonalApoyo as $cargoVal => $cargoLabel)
+                                            <option value="{{ $cargoVal }}" {{ old('_form_source') === 'personal_store' && old('cargo') === $cargoVal ? 'selected' : '' }}>{{ $cargoLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('cargo')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label for="personal_dni" class="block text-sm font-bold text-gray-700">DNI *</label>
+                                    <input type="text" name="dni" id="personal_dni"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('dni') : '' }}"
+                                        required maxlength="8" pattern="\d{8}" placeholder="8 dígitos"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 @if(old('_form_source') === 'personal_store' && $errors->has('dni')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('dni')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label for="personal_celular" class="block text-sm font-bold text-gray-700">Celular *</label>
+                                    <input type="text" name="celular" id="personal_celular"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('celular') : '' }}"
+                                        required maxlength="20" placeholder="Ej: 987654321"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 @if(old('_form_source') === 'personal_store' && $errors->has('celular')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('celular')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div class="md:col-span-2">
+                                    <label for="personal_nombres" class="block text-sm font-bold text-gray-700">Nombres *</label>
+                                    <input type="text" name="nombres" id="personal_nombres"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('nombres') : '' }}"
+                                        required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 uppercase @if(old('_form_source') === 'personal_store' && $errors->has('nombres')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('nombres')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label for="personal_apellido_paterno" class="block text-sm font-bold text-gray-700">Apellido Paterno *</label>
+                                    <input type="text" name="apellido_paterno" id="personal_apellido_paterno"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('apellido_paterno') : '' }}"
+                                        required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 uppercase @if(old('_form_source') === 'personal_store' && $errors->has('apellido_paterno')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('apellido_paterno')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label for="personal_apellido_materno" class="block text-sm font-bold text-gray-700">Apellido Materno *</label>
+                                    <input type="text" name="apellido_materno" id="personal_apellido_materno"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('apellido_materno') : '' }}"
+                                        required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 uppercase @if(old('_form_source') === 'personal_store' && $errors->has('apellido_materno')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('apellido_materno')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label for="personal_email" class="block text-sm font-bold text-gray-700">Correo Electrónico <span class="text-xs font-normal text-gray-400">(Opcional)</span></label>
+                                    <input type="email" name="email" id="personal_email"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('email') : '' }}"
+                                        placeholder="correo@ejemplo.com"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 @if(old('_form_source') === 'personal_store' && $errors->has('email')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('email')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label for="personal_direccion" class="block text-sm font-bold text-gray-700">Dirección <span class="text-xs font-normal text-gray-400">(Opcional)</span></label>
+                                    <input type="text" name="direccion" id="personal_direccion"
+                                        value="{{ old('_form_source') === 'personal_store' ? old('direccion') : '' }}"
+                                        placeholder="Av. / Jr. / Calle..."
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-teal-500 focus:border-teal-500 @if(old('_form_source') === 'personal_store' && $errors->has('direccion')) border-red-500 @endif">
+                                    @if(old('_form_source') === 'personal_store')
+                                        @error('direccion')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                        <button type="submit" form="crearPersonalForm" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-5 py-2 bg-teal-600 text-base font-bold text-white hover:bg-teal-700 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm transition">
+                            Registrar Personal
+                        </button>
+                        <button type="button" @click="showPersonalModal = false" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- ─── Modal: Editar Más Personal ────────────────────────────── --}}
+        <div x-show="showEditPersonalModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-edit-personal-title" role="dialog" aria-modal="true" x-cloak>
+            <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                <div x-show="showEditPersonalModal"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                     class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" @click="showEditPersonalModal = false" aria-hidden="true"></div>
+
+                <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+                <div x-show="showEditPersonalModal"
+                     x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                     x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                     class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-xl sm:w-full">
+
+                    <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4 border-b">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="p-2 bg-blue-100 text-blue-700 rounded-lg">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="text-xl leading-6 font-bold text-gray-900" id="modal-edit-personal-title">Editar Personal de Apoyo</h3>
+                                <p class="text-xs text-gray-500">Actualice los datos o el cargo del colaborador.</p>
+                            </div>
+                        </div>
+
+                        <form :action="'{{ url('admin/personal-apoyo') }}/' + editPersonal.id" method="POST" id="editarPersonalForm" class="mt-4">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="_form_source" value="personal_edit">
+                            <input type="hidden" name="_edit_personal_id" :value="editPersonal.id">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-bold text-gray-700">Cargo *</label>
+                                    <select name="cargo" x-model="editPersonal.cargo" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                        @foreach($cargosPersonalApoyo as $cargoVal => $cargoLabel)
+                                            <option value="{{ $cargoVal }}">{{ $cargoLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if(old('_form_source') === 'personal_edit')
+                                        @error('cargo')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700">DNI *</label>
+                                    <input type="text" name="dni" x-model="editPersonal.dni" required maxlength="8" pattern="\d{8}"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                    @if(old('_form_source') === 'personal_edit')
+                                        @error('dni')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700">Celular *</label>
+                                    <input type="text" name="celular" x-model="editPersonal.celular" required maxlength="20"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                    @if(old('_form_source') === 'personal_edit')
+                                        @error('celular')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div class="md:col-span-2">
+                                    <label class="block text-sm font-bold text-gray-700">Nombres *</label>
+                                    <input type="text" name="nombres" x-model="editPersonal.nombres" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 uppercase">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700">Apellido Paterno *</label>
+                                    <input type="text" name="apellido_paterno" x-model="editPersonal.apellido_paterno" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 uppercase">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700">Apellido Materno *</label>
+                                    <input type="text" name="apellido_materno" x-model="editPersonal.apellido_materno" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 uppercase">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700">Correo Electrónico <span class="text-xs font-normal text-gray-400">(Opcional)</span></label>
+                                    <input type="email" name="email" x-model="editPersonal.email"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                    @if(old('_form_source') === 'personal_edit')
+                                        @error('email')
+                                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                                        @enderror
+                                    @endif
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-bold text-gray-700">Dirección <span class="text-xs font-normal text-gray-400">(Opcional)</span></label>
+                                    <input type="text" name="direccion" x-model="editPersonal.direccion"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
+                        <button type="submit" form="editarPersonalForm" class="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-5 py-2 bg-blue-600 text-base font-bold text-white hover:bg-blue-700 focus:outline-none sm:ml-3 sm:w-auto sm:text-sm transition">
+                            Guardar Cambios
+                        </button>
+                        <button type="button" @click="showEditPersonalModal = false" class="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition">
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
         @endif
 
     <!-- Script para preservar posición de scroll tras guardar cambios y reabrir modal si hay errores -->
@@ -1231,7 +1707,23 @@
             @if($errors->any())
                 const alpineDiv = document.querySelector('[x-data]');
                 if (alpineDiv && alpineDiv._x_dataStack) {
-                    @if(old('cargo') || $errors->has('cargo'))
+                    @if(old('_form_source') === 'personal_store')
+                        alpineDiv._x_dataStack[0].activeTab = 'personal';
+                        alpineDiv._x_dataStack[0].showPersonalModal = true;
+                    @elseif(old('_form_source') === 'personal_edit')
+                        alpineDiv._x_dataStack[0].activeTab = 'personal';
+                        alpineDiv._x_dataStack[0].openEditPersonal(@js([
+                            'id' => old('_edit_personal_id'),
+                            'cargo' => old('cargo'),
+                            'dni' => old('dni'),
+                            'nombres' => old('nombres'),
+                            'apellido_paterno' => old('apellido_paterno'),
+                            'apellido_materno' => old('apellido_materno'),
+                            'celular' => old('celular'),
+                            'email' => old('email'),
+                            'direccion' => old('direccion'),
+                        ]));
+                    @elseif(old('cargo') || $errors->has('cargo'))
                         alpineDiv._x_dataStack[0].activeTab = 'directivos';
                         alpineDiv._x_dataStack[0].showDirectivoModal = true;
                     @else
