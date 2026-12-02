@@ -1079,7 +1079,33 @@ class ConsolidadoEntrevistasExportService
         if (empty($grado) || strtolower($grado) === 'todos') {
             return 'TODOS';
         }
+
+        $ordinalSlug = fn (string $d): string => match ($d) {
+            '1' => '1RO',
+            '2' => '2DO',
+            '3' => '3RO',
+            '4' => '4TO',
+            '5' => '5TO',
+            '6' => '6TO',
+            default => $d,
+        };
+
         $g = mb_strtolower(trim($grado), 'UTF-8');
+
+        // Rango continuo tipo "2° a 6°"
+        if (preg_match('/^([1-6])\D+a\D+([1-6])/u', $g, $m)) {
+            return $ordinalSlug($m[1]) . '_A_' . $ordinalSlug($m[2]);
+        }
+
+        // Lista separada por comas tipo "1°, 3°, 5°"
+        if (str_contains($g, ',')) {
+            preg_match_all('/[1-6]/', $g, $matches);
+            if (!empty($matches[0])) {
+                $slugs = array_map($ordinalSlug, array_values(array_unique($matches[0])));
+                return implode('_', $slugs);
+            }
+        }
+
         return match (true) {
             str_contains($g, '1') => '1RO',
             str_contains($g, '2') => '2DO',

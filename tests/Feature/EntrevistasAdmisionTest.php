@@ -1095,4 +1095,108 @@ class EntrevistasAdmisionTest extends TestCase
         $respAdmin2026->assertSee('2026 — Año Lectivo Actual');
         $respAdmin2026->assertSee('2027 — Próximo Año (Postulación / Continuidad 2027)');
     }
+
+    public function test_consolidado_permite_filtrar_por_nivel_y_uno_o_varios_grados(): void
+    {
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '81000001',
+            'estudiante_nombres' => 'UNO PRIMARIA',
+            'estudiante_apellido_paterno' => 'ALFA',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '81000002',
+            'estudiante_nombres' => 'DOS PRIMARIA',
+            'estudiante_apellido_paterno' => 'BETA',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '6° Primaria',
+            'estudiante_dni' => '81000006',
+            'estudiante_nombres' => 'SEIS PRIMARIA',
+            'estudiante_apellido_paterno' => 'GAMMA',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grado_postula' => '3° Secundaria',
+            'estudiante_dni' => '82000003',
+            'estudiante_nombres' => 'TRES SECUNDARIA',
+            'estudiante_apellido_paterno' => 'DELTA',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        // 1. La vista principal muestra el botón y modal de filtro por nivel y grados múltiples
+        $this->actingAs($this->adminUser)
+            ->get(route('admin.admision.index'))
+            ->assertOk()
+            ->assertSee('Exportar Consolidado de Entrevistas')
+            ->assertSee('Grados al que Postulan');
+
+        // 2. Solo 1° de Primaria
+        $resp1Prim = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'nivel' => 'primaria',
+            'grados' => ['1°'],
+        ]));
+        $resp1Prim->assertStatus(200);
+        $this->assertStringContainsString(
+            'CONSOLIDADO_ENTREVISTAS_MATRICULA_PRIMARIA_1RO.xlsx',
+            $resp1Prim->headers->get('content-disposition')
+        );
+
+        ob_start();
+        $resp1Prim->sendContent();
+        $bytes1 = ob_get_clean();
+        $tmp1 = tempnam(sys_get_temp_dir(), 'cons1_') . '.xlsx';
+        file_put_contents($tmp1, $bytes1);
+        $xlsx1 = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmp1);
+        $this->assertContains('BD Consolidada (1 Alumnos)', $xlsx1->getSheetNames());
+        @unlink($tmp1);
+
+        // 3. De 2° a 6° de Primaria (excluye 1° Primaria y excluye Secundaria)
+        $resp2a6Prim = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'nivel' => 'primaria',
+            'grados' => ['2°', '3°', '4°', '5°', '6°'],
+        ]));
+        $resp2a6Prim->assertStatus(200);
+        $this->assertStringContainsString(
+            'CONSOLIDADO_ENTREVISTAS_MATRICULA_PRIMARIA_2DO_A_6TO.xlsx',
+            $resp2a6Prim->headers->get('content-disposition')
+        );
+
+        ob_start();
+        $resp2a6Prim->sendContent();
+        $bytes2a6 = ob_get_clean();
+        $tmp2 = tempnam(sys_get_temp_dir(), 'cons2a6_') . '.xlsx';
+        file_put_contents($tmp2, $bytes2a6);
+        $xlsx2 = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmp2);
+        $this->assertContains('BD Consolidada (2 Alumnos)', $xlsx2->getSheetNames());
+        @unlink($tmp2);
+
+        // 4. De 2° a 5° de Secundaria
+        $respSec = $this->actingAs($this->adminUser)->get(route('admin.admision.descargar_consolidado', [
+            'ano_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grados' => ['2°', '3°', '4°', '5°'],
+        ]));
+        $respSec->assertStatus(200);
+        $this->assertStringContainsString(
+            'CONSOLIDADO_ENTREVISTAS_MATRICULA_SECUNDARIA_2DO_A_5TO.xlsx',
+            $respSec->headers->get('content-disposition')
+        );
+    }
 }

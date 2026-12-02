@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\ConsolidadoEntrevistasExportService;
 use App\Services\EntrevistaImportService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmisionController extends Controller
@@ -218,7 +219,18 @@ class AdmisionController extends Controller
             : (session('filtro_ano_postula') && session('filtro_ano_postula') !== 'todos' ? (int) session('filtro_ano_postula') : null);
 
         $nivelFiltro = $request->get('nivel', 'todos');
-        $gradoFiltro = $request->get('grado', 'todos');
+        $gradosRaw = $request->input('grados');
+        $gradoSingle = $request->get('grado', 'todos');
+
+        $gradosSeleccionados = [];
+        if (is_array($gradosRaw)) {
+            $gradosSeleccionados = array_values(array_filter(
+                array_map(fn ($v) => trim((string) $v), $gradosRaw),
+                fn ($v) => $v !== '' && strtolower($v) !== 'todos'
+            ));
+        } elseif (!empty($gradoSingle) && strtolower((string) $gradoSingle) !== 'todos') {
+            $gradosSeleccionados = [trim((string) $gradoSingle)];
+        }
 
         $query = EntrevistaAdmision::with([
             'docenteEntrevistador',
@@ -235,13 +247,34 @@ class AdmisionController extends Controller
             $query->where('nivel', strtolower($nivelFiltro));
         }
 
-        if (!empty($gradoFiltro) && strtolower($gradoFiltro) !== 'todos') {
-            $query->where(function ($q) use ($gradoFiltro) {
-                $q->where('grado_postula', $gradoFiltro)
-                  ->orWhere('grado_postula', 'like', "{$gradoFiltro}%")
-                  ->orWhere('grado_postula', 'like', "%{$gradoFiltro}%");
+        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+        $ordinalMap = [
+            '1' => 'primero',
+            '2' => 'segundo',
+            '3' => 'tercero',
+            '4' => 'cuarto',
+            '5' => 'quinto',
+            '6' => 'sexto',
+        ];
+
+        if (!empty($gradosSeleccionados)) {
+            $query->where(function ($q) use ($gradosSeleccionados, $likeOp, $ordinalMap) {
+                foreach ($gradosSeleccionados as $g) {
+                    $num = preg_replace('/\D/', '', $g);
+                    if ($num !== '' && isset($ordinalMap[$num])) {
+                        $ordinal = $ordinalMap[$num];
+                        $q->orWhere('grado_postula', $likeOp, "{$num}%")
+                          ->orWhere('grado_postula', $likeOp, "%{$num}°%")
+                          ->orWhere('grado_postula', $likeOp, "%{$ordinal}%");
+                    } else {
+                        $q->orWhere('grado_postula', $g)
+                          ->orWhere('grado_postula', $likeOp, "%{$g}%");
+                    }
+                }
             });
         }
+
+        $gradoFiltroTexto = $this->formatearEtiquetaGrados($gradosSeleccionados);
 
         $entrevistas = $query->orderBy('estudiante_apellido_paterno')
             ->orderBy('estudiante_apellido_materno')
@@ -252,13 +285,49 @@ class AdmisionController extends Controller
             $detalles = [];
             if ($anoPostula) $detalles[] = "Año: {$anoPostula}";
             if ($nivelFiltro !== 'todos') $detalles[] = "Nivel: " . ucfirst($nivelFiltro);
-            if ($gradoFiltro !== 'todos') $detalles[] = "Grado: {$gradoFiltro}";
+            if ($gradoFiltroTexto !== 'todos') $detalles[] = "Grados: {$gradoFiltroTexto}";
             $strDetalles = !empty($detalles) ? implode(', ', $detalles) : 'Todos los registros';
 
             return back()->with('warning', "No se encontraron entrevistas registradas para los criterios seleccionados ({$strDetalles}).");
         }
 
-        return $exportService->exportar($entrevistas, $gradoFiltro, $anoPostula ?: $anoActual, $nivelFiltro);
+        return $exportService->exportar($entrevistas, $gradoFiltroTexto, $anoPostula ?: $anoActual, $nivelFiltro);
+    }
+
+    /**
+     * Formatea los grados seleccionados para el encabezado y nombre del consolidado.
+     */
+    protected function formatearEtiquetaGrados(array $gradosSeleccionados): string
+    {
+        if (empty($gradosSeleccionados)) {
+            return 'todos';
+        }
+
+        $nums = [];
+        foreach ($gradosSeleccionados as $g) {
+            $n = (int) preg_replace('/\D/', '', $g);
+            if ($n >= 1 && $n <= 6) {
+                $nums[] = $n;
+            }
+        }
+        $nums = array_values(array_unique($nums));
+        sort($nums);
+
+        if (count($nums) === count($gradosSeleccionados) && count($nums) > 0) {
+            if (count($nums) === 1) {
+                return "{$nums[0]}°";
+            }
+
+            // Si son consecutivos (ej. 2, 3, 4, 5, 6 -> "2° a 6°")
+            $esContinuo = ($nums[count($nums) - 1] - $nums[0] + 1) === count($nums);
+            if ($esContinuo) {
+                return "{$nums[0]}° a {$nums[count($nums) - 1]}°";
+            }
+
+            return implode(', ', array_map(fn ($n) => "{$n}°", $nums));
+        }
+
+        return implode(', ', $gradosSeleccionados);
     }
 
     /**

@@ -13,78 +13,16 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <!-- Selector Dinámico de Nivel y Grado para Descargar Consolidado -->
-                <div x-data="{
-                    nivelConsolidado: 'todos',
-                    gradoConsolidado: 'todos',
-                    opcionesGrado: {
-                        'todos': [
-                            { val: 'todos', label: 'Todos los grados' },
-                            { val: '1°', label: '1° Grado' },
-                            { val: '2°', label: '2° Grado' },
-                            { val: '3°', label: '3° Grado' },
-                            { val: '4°', label: '4° Grado' },
-                            { val: '5°', label: '5° Grado' },
-                            { val: '6°', label: '6° Grado' }
-                        ],
-                        'primaria': [
-                            { val: 'todos', label: 'Todos de Primaria' },
-                            { val: '1°', label: '1° Primaria' },
-                            { val: '2°', label: '2° Primaria' },
-                            { val: '3°', label: '3° Primaria' },
-                            { val: '4°', label: '4° Primaria' },
-                            { val: '5°', label: '5° Primaria' },
-                            { val: '6°', label: '6° Primaria' }
-                        ],
-                        'secundaria': [
-                            { val: 'todos', label: 'Todos de Secundaria' },
-                            { val: '1°', label: '1° Secundaria' },
-                            { val: '2°', label: '2° Secundaria' },
-                            { val: '3°', label: '3° Secundaria' },
-                            { val: '4°', label: '4° Secundaria' },
-                            { val: '5°', label: '5° Secundaria' }
-                        ]
-                    },
-                    get gradosActuales() {
-                        return this.opcionesGrado[this.nivelConsolidado] || this.opcionesGrado['todos'];
-                    },
-                    onNivelChange() {
-                        this.gradoConsolidado = 'todos';
-                    }
-                }" class="inline-flex">
-                    <form method="GET" action="{{ route('admin.admision.descargar_consolidado') }}" class="inline-flex flex-wrap items-center gap-1.5 bg-white border border-gray-300 rounded-lg p-1 shadow-sm">
-                        <input type="hidden" name="ano_postula" value="{{ $anoPostula ?: '' }}">
-
-                        <!-- Selector de Nivel -->
-                        <div class="flex items-center gap-1 pl-1">
-                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Nivel:</span>
-                            <select name="nivel" x-model="nivelConsolidado" @change="onNivelChange()" title="Seleccionar nivel para el consolidado" class="text-xs border-0 py-1 pl-1 pr-6 rounded text-gray-700 font-semibold focus:ring-0 bg-transparent cursor-pointer">
-                                <option value="todos">Todos</option>
-                                <option value="primaria">Primaria</option>
-                                <option value="secundaria">Secundaria</option>
-                            </select>
-                        </div>
-
-                        <div class="h-4 w-px bg-gray-200"></div>
-
-                        <!-- Selector de Grado Dinámico -->
-                        <div class="flex items-center gap-1">
-                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Grado:</span>
-                            <select name="grado" x-model="gradoConsolidado" title="Seleccionar grado para el consolidado" class="text-xs border-0 py-1 pl-1 pr-6 rounded text-gray-700 font-semibold focus:ring-0 bg-transparent cursor-pointer">
-                                <template x-for="item in gradosActuales" :key="item.val">
-                                    <option :value="item.val" x-text="item.label"></option>
-                                </template>
-                            </select>
-                        </div>
-
-                        <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1F4E79] hover:bg-[#163a5c] text-white rounded-md font-semibold text-xs uppercase tracking-wider transition shadow-sm" title="Descargar consolidado estadístico en Excel idéntico al modelo oficial">
-                            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                            </svg>
-                            <span>Descargar Consolidado</span>
-                        </button>
-                    </form>
-                </div>
+                <!-- Botón para abrir filtro de Descargar Consolidado -->
+                <button type="button"
+                        @click="$dispatch('abrir-consolidado-modal')"
+                        class="inline-flex items-center gap-2 px-4 py-2 bg-[#1F4E79] hover:bg-[#163a5c] text-white rounded-lg font-semibold text-xs uppercase tracking-wider shadow-sm transition"
+                        title="Filtrar por nivel y grados para descargar el consolidado estadístico en Excel">
+                    <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <span>Descargar Consolidado</span>
+                </button>
 
                 <!-- Dropdown Descargar Plantilla -->
                 <div class="relative" x-data="{ open: false }" @click.outside="open = false">
@@ -1106,6 +1044,182 @@
                                     Listo
                                 </button>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MODAL DE FILTRO PARA DESCARGAR CONSOLIDADO -->
+            <div x-data="{
+                showConsolidadoModal: false,
+                nivelConsolidado: 'primaria',
+                gradosSeleccionados: ['1°', '2°', '3°', '4°', '5°', '6°'],
+                opcionesGrado: {
+                    'todos': [
+                        { val: '1°', label: '1° Grado' },
+                        { val: '2°', label: '2° Grado' },
+                        { val: '3°', label: '3° Grado' },
+                        { val: '4°', label: '4° Grado' },
+                        { val: '5°', label: '5° Grado' },
+                        { val: '6°', label: '6° Grado' }
+                    ],
+                    'primaria': [
+                        { val: '1°', label: '1° Primaria' },
+                        { val: '2°', label: '2° Primaria' },
+                        { val: '3°', label: '3° Primaria' },
+                        { val: '4°', label: '4° Primaria' },
+                        { val: '5°', label: '5° Primaria' },
+                        { val: '6°', label: '6° Primaria' }
+                    ],
+                    'secundaria': [
+                        { val: '1°', label: '1° Secundaria' },
+                        { val: '2°', label: '2° Secundaria' },
+                        { val: '3°', label: '3° Secundaria' },
+                        { val: '4°', label: '4° Secundaria' },
+                        { val: '5°', label: '5° Secundaria' }
+                    ]
+                },
+                get gradosActuales() {
+                    return this.opcionesGrado[this.nivelConsolidado] || this.opcionesGrado['primaria'];
+                },
+                seleccionarTodos() {
+                    this.gradosSeleccionados = this.gradosActuales.map(g => g.val);
+                },
+                onNivelChange() {
+                    this.seleccionarTodos();
+                },
+                abrirModal() {
+                    this.showConsolidadoModal = true;
+                }
+            }" @abrir-consolidado-modal.window="abrirModal()">
+                <div x-show="showConsolidadoModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-consolidado-title" role="dialog" aria-modal="true" x-cloak>
+                    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+                        <div x-show="showConsolidadoModal"
+                             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
+                             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"
+                             class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity" @click="showConsolidadoModal = false"></div>
+
+                        <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
+
+                        <div x-show="showConsolidadoModal"
+                             x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                             x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                             x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                             x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
+                             class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+
+                            <form method="GET" action="{{ route('admin.admision.descargar_consolidado') }}"
+                                  @submit="if (gradosSeleccionados.length > 0) { setTimeout(() => showConsolidadoModal = false, 400); } else { $event.preventDefault(); }">
+
+                                <div class="px-6 py-4 bg-gradient-to-r from-[#1F4E79] to-[#276096] text-white flex items-center justify-between">
+                                    <div class="flex items-center gap-2.5">
+                                        <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                        </svg>
+                                        <div>
+                                            <h3 class="text-base font-bold" id="modal-consolidado-title">Exportar Consolidado de Entrevistas</h3>
+                                            <p class="text-[11px] text-blue-100">Filtra por nivel y selecciona uno o varios grados al que postulan.</p>
+                                        </div>
+                                    </div>
+                                    <button type="button" @click="showConsolidadoModal = false" class="text-white/80 hover:text-white">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                    </button>
+                                </div>
+
+                                <div class="p-6 space-y-5">
+                                    <!-- Año de Postulación -->
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Año de Postulación</label>
+                                        <select name="ano_postula" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79] font-semibold">
+                                            <option value="todos" {{ $anoPostula === null ? 'selected' : '' }}>Todos los Años</option>
+                                            @foreach($todosLosAnos as $anio)
+                                                <option value="{{ $anio }}" {{ $anoPostula == $anio ? 'selected' : '' }}>Año {{ $anio }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <!-- Nivel -->
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nivel Educativo</label>
+                                        <div class="grid grid-cols-3 gap-2">
+                                            <label class="cursor-pointer">
+                                                <input type="radio" name="nivel" value="primaria" x-model="nivelConsolidado" @change="onNivelChange()" class="sr-only peer">
+                                                <div class="text-center py-2 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 peer-checked:border-[#1F4E79] peer-checked:bg-[#1F4E79]/10 peer-checked:text-[#1F4E79] transition">
+                                                    Primaria
+                                                </div>
+                                            </label>
+                                            <label class="cursor-pointer">
+                                                <input type="radio" name="nivel" value="secundaria" x-model="nivelConsolidado" @change="onNivelChange()" class="sr-only peer">
+                                                <div class="text-center py-2 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 peer-checked:border-[#1F4E79] peer-checked:bg-[#1F4E79]/10 peer-checked:text-[#1F4E79] transition">
+                                                    Secundaria
+                                                </div>
+                                            </label>
+                                            <label class="cursor-pointer">
+                                                <input type="radio" name="nivel" value="todos" x-model="nivelConsolidado" @change="onNivelChange()" class="sr-only peer">
+                                                <div class="text-center py-2 px-3 rounded-lg border border-gray-200 text-xs font-bold text-gray-700 peer-checked:border-[#1F4E79] peer-checked:bg-[#1F4E79]/10 peer-checked:text-[#1F4E79] transition">
+                                                    Todos
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Grados (Múltiple) -->
+                                    <div>
+                                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Grados al que Postulan</label>
+                                            <div class="flex flex-wrap gap-1.5">
+                                                <button type="button" @click="seleccionarTodos()" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 transition">
+                                                    Todos
+                                                </button>
+                                                <button type="button" @click="gradosSeleccionados = ['1°']" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 transition">
+                                                    Solo 1°
+                                                </button>
+                                                <button type="button" x-show="nivelConsolidado !== 'secundaria'" @click="gradosSeleccionados = ['2°', '3°', '4°', '5°', '6°']" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
+                                                    2° a 6°
+                                                </button>
+                                                <button type="button" x-show="nivelConsolidado === 'secundaria'" @click="gradosSeleccionados = ['2°', '3°', '4°', '5°']" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
+                                                    2° a 5°
+                                                </button>
+                                                <button type="button" @click="gradosSeleccionados = []" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 transition">
+                                                    Limpiar
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                            <template x-for="item in gradosActuales" :key="nivelConsolidado + '-' + item.val">
+                                                <label class="flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition"
+                                                       :class="gradosSeleccionados.includes(item.val) ? 'border-[#1F4E79] bg-blue-50/70 text-[#1F4E79]' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'">
+                                                    <input type="checkbox"
+                                                           name="grados[]"
+                                                           :value="item.val"
+                                                           x-model="gradosSeleccionados"
+                                                           class="rounded border-gray-300 text-[#1F4E79] focus:ring-[#1F4E79]">
+                                                    <span class="text-xs font-bold" x-text="item.label"></span>
+                                                </label>
+                                            </template>
+                                        </div>
+
+                                        <p x-show="gradosSeleccionados.length === 0" x-cloak class="mt-2 text-xs text-red-600 font-medium">
+                                            Selecciona al menos un grado para generar el consolidado.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
+                                    <button type="button" @click="showConsolidadoModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                        Cancelar
+                                    </button>
+                                    <button type="submit"
+                                            :disabled="gradosSeleccionados.length === 0"
+                                            class="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1F4E79] hover:bg-[#163a5c] disabled:bg-gray-300 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow-sm transition">
+                                        <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                        </svg>
+                                        <span>Descargar Excel</span>
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     </div>
                 </div>
