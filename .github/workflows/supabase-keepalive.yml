@@ -1,0 +1,52 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # Se ejecuta cada 4 días a las 08:00 UTC (03:00 AM hora de Perú)
+    - cron: '0 8 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    name: Keep Supabase Active
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Validar secrets requeridos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::error::Falta configurar el secret SUPABASE_URL en Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Falta configurar el secret SUPABASE_ANON_KEY en Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "Secrets SUPABASE_URL y SUPABASE_ANON_KEY presentes."
+
+      - name: Consultar API REST de Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          BASE_URL="${SUPABASE_URL%/}"
+          ENDPOINT="${BASE_URL}/rest/v1/anos_lectivos?select=id&limit=1"
+
+          HTTP_CODE=$(curl -sS -o /tmp/supabase_response.txt -w "%{http_code}" \
+            -X GET "$ENDPOINT" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+
+          echo "Código HTTP recibido: $HTTP_CODE"
+          if [ "$HTTP_CODE" -ne 200 ]; then
+            echo "::error::La consulta a Supabase falló con código HTTP $HTTP_CODE."
+            cat /tmp/supabase_response.txt
+            echo ""
+            exit 1
+          fi
+
+          echo "Consulta ligera completada con HTTP 200. Actividad registrada en Supabase."
