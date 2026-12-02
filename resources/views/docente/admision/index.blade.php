@@ -366,8 +366,16 @@
                                     </div>
 
                                     <div>
-                                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Año de Postulación</label>
-                                        <input type="number" name="ano_postula" value="{{ $anoActual }}" required class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Año de Postulación o Continuidad</label>
+                                        <select name="ano_postula" required class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 font-medium text-gray-800">
+                                            <option value="{{ (int) $anoActual }}" {{ (int) ($anoPostula ?? $anoActual) === (int) $anoActual ? 'selected' : '' }}>
+                                                {{ (int) $anoActual }} — Año Lectivo Actual (Ingreso / Traslado {{ (int) $anoActual }})
+                                            </option>
+                                            <option value="{{ (int) ($anoActual + 1) }}" {{ (int) ($anoPostula ?? $anoActual) === (int) ($anoActual + 1) ? 'selected' : '' }}>
+                                                {{ (int) ($anoActual + 1) }} — Próximo Año (Postulación / Continuidad {{ (int) ($anoActual + 1) }})
+                                            </option>
+                                        </select>
+                                        <p class="text-[11px] text-gray-500 mt-1">Indique si las fichas corresponden al año lectivo en curso ({{ (int) $anoActual }}) o a postulación/continuidad del siguiente año ({{ (int) ($anoActual + 1) }}).</p>
                                     </div>
 
                                     <div>

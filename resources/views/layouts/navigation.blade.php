@@ -185,7 +185,11 @@
 
                             <x-dropdown-link :href="route('logout')"
                                     onclick="event.preventDefault();
-                                                this.closest('form').submit();">
+                                                const form = this.closest('form');
+                                                if (!form.dataset.submitting) {
+                                                    form.dataset.submitting = '1';
+                                                    form.submit();
+                                                }">
                                 {{ __('Cerrar Sesión') }}
                             </x-dropdown-link>
                         </form>
@@ -320,7 +324,11 @@
 
                     <x-responsive-nav-link :href="route('logout')"
                             onclick="event.preventDefault();
-                                        this.closest('form').submit();">
+                                        const form = this.closest('form');
+                                        if (!form.dataset.submitting) {
+                                            form.dataset.submitting = '1';
+                                            form.submit();
+                                        }">
                         {{ __('Cerrar Sesión') }}
                     </x-responsive-nav-link>
                 </form>

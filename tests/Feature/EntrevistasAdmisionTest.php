@@ -1072,4 +1072,27 @@ class EntrevistasAdmisionTest extends TestCase
 
         app(EntrevistaImportService::class)->importarFicha($uploadedFile, $this->adminUser->id, 2027);
     }
+
+    public function test_modales_importacion_muestran_opciones_dinamicas_de_ano_actual_y_siguiente(): void
+    {
+        // En setUp() el año activo es 2027: debe mostrar 2027 y 2028
+        $respAdmin = $this->actingAs($this->adminUser)->get(route('admin.admision.index'));
+        $respAdmin->assertStatus(200);
+        $respAdmin->assertSee('2027 — Año Lectivo Actual');
+        $respAdmin->assertSee('2028 — Próximo Año (Postulación / Continuidad 2028)');
+
+        $respDocente = $this->actingAs($this->docenteUser1)->get(route('docente.admision.index'));
+        $respDocente->assertStatus(200);
+        $respDocente->assertSee('2027 — Año Lectivo Actual');
+        $respDocente->assertSee('2028 — Próximo Año (Postulación / Continuidad 2028)');
+
+        // Si el año lectivo activo es 2026: debe mostrar dinámicamente 2026 y 2027
+        $this->anoLectivo->update(['activo' => false]);
+        AnoLectivo::create(['anio' => 2026, 'activo' => true]);
+
+        $respAdmin2026 = $this->actingAs($this->adminUser)->get(route('admin.admision.index'));
+        $respAdmin2026->assertStatus(200);
+        $respAdmin2026->assertSee('2026 — Año Lectivo Actual');
+        $respAdmin2026->assertSee('2027 — Próximo Año (Postulación / Continuidad 2027)');
+    }
 }
