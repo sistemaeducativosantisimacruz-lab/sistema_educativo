@@ -566,17 +566,18 @@ class EntrevistasAdmisionTest extends TestCase
         // Llenar datos de prueba para Secundaria (sin columna F, solo columna C)
         $sheet->setCellValue('C7', '1° Secundaria');
         $sheet->setCellValue('C9', 'NAVARRO CASTILLO, MATIAS ADRIAN');
-        $sheet->setCellValue('C10', '2014-07-22');
-        $sheet->setCellValue('C11', '72345678');
-        $sheet->setCellValue('C12', 'PEDRO NAVARRO');
-        $sheet->setCellValue('C13', '42345678');
-        $sheet->setCellValue('C17', '976543210');
-        $sheet->setCellValue('C18', 'LUCIA CASTILLO');
-        $sheet->setCellValue('C19', '42345679');
-        $sheet->setCellValue('C42', 'Sí'); // sacramento_confirmacion (exclusivo de secundaria)
-        $sheet->setCellValue('C70', 'Sí'); // compromiso pago S/ 50.00
-        $sheet->setCellValue('C81', 'CONFORME');
-        $sheet->setCellValue('C82', '2026-11-20');
+        $sheet->setCellValue('C10', 'Masculino');
+        $sheet->setCellValue('C11', '2014-07-22');
+        $sheet->setCellValue('C12', '72345678');
+        $sheet->setCellValue('C13', 'PEDRO NAVARRO');
+        $sheet->setCellValue('C14', '42345678');
+        $sheet->setCellValue('C18', '976543210');
+        $sheet->setCellValue('C19', 'LUCIA CASTILLO');
+        $sheet->setCellValue('C20', '42345679');
+        $sheet->setCellValue('C43', 'Sí'); // sacramento_confirmacion (exclusivo de secundaria)
+        $sheet->setCellValue('C71', 'Sí'); // compromiso pago S/ 50.00
+        $sheet->setCellValue('C82', 'CONFORME');
+        $sheet->setCellValue('C83', '2026-11-20');
 
         $tempFile = tempnam(sys_get_temp_dir(), 'test_sec_') . '.xlsx';
         $writer = \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($spreadsheet, 'Xlsx');
@@ -598,9 +599,11 @@ class EntrevistasAdmisionTest extends TestCase
 
         $entrevista = EntrevistaAdmision::findOrFail($resultado['id']);
         $this->assertEquals('secundaria', $entrevista->nivel);
+        $this->assertEquals('M', $entrevista->estudiante_sexo);
         $this->assertStringContainsString('Secundaria', $entrevista->grado_postula);
         $this->assertArrayHasKey('sacramento_confirmacion', $entrevista->respuestas_cuestionario);
         $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['sacramento_confirmacion']);
+        $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['compromiso_pago'] ?? null);
 
         if (file_exists($tempFile)) {
             @unlink($tempFile);
@@ -1198,5 +1201,100 @@ class EntrevistasAdmisionTest extends TestCase
             'CONSOLIDADO_ENTREVISTAS_MATRICULA_SECUNDARIA_2DO_A_5TO.xlsx',
             $respSec->headers->get('content-disposition')
         );
+    }
+
+    public function test_vista_index_admision_despacha_evento_consolidado_modal(): void
+    {
+        $response = $this->actingAs($this->adminUser)->get(route('admin.admision.index'));
+
+        $response->assertStatus(200);
+        $response->assertSee("window.dispatchEvent(new CustomEvent('abrir-consolidado-modal'))", false);
+        $response->assertSee('showConsolidadoModal', false);
+    }
+
+    public function test_importacion_ficha_primaria_con_sexo_y_edicion_en_linea_compatible(): void
+    {
+        $templatePath = resource_path('templates/plantilla_entrevista_primaria_2027.xlsx');
+        if (!file_exists($templatePath)) {
+            $this->markTestSkipped('Plantilla de primaria no encontrada.');
+        }
+
+        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($templatePath);
+        $sheet = $spreadsheet->getSheetByName('Ficha');
+
+        $sheet->setCellValue('C7', '3° Primaria');
+        $sheet->setCellValue('C9', 'GOMEZ PEREZ, LUCIA');
+        $sheet->setCellValue('C10', 'Femenino');
+        $sheet->setCellValue('C11', '2018-05-10');
+        $sheet->setCellValue('C12', '76543210');
+        $sheet->setCellValue('C13', 'CARLOS GOMEZ');
+        $sheet->setCellValue('C14', '41112222');
+        $sheet->setCellValue('C19', 'MARIA PEREZ');
+        $sheet->setCellValue('C20', '41113333');
+        $sheet->setCellValue('C60', 'Sí'); // oblig_eucaristia (primaria)
+        $sheet->setCellValue('C70', 'Sí'); // compromiso_pago S/ 40.00
+        $sheet->setCellValue('C74', 'Sí'); // autoriza_actividades
+        $sheet->setCellValue('C81', 'CONFORME');
+        $sheet->setCellValue('C82', '2026-11-22');
+
+        $tempFile = sys_get_temp_dir() . '/test_primaria_sexo_' . uniqid() . '.xlsx';
+        \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($spreadsheet, 'Xlsx')->save($tempFile);
+
+        $uploadedFile = new \Illuminate\Http\UploadedFile(
+            $tempFile,
+            'ficha_primaria_sexo.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true
+        );
+
+        $service = new EntrevistaImportService();
+        $resultado = $service->importarFicha($uploadedFile, $this->adminUser->id, 2027);
+
+        $entrevista = EntrevistaAdmision::findOrFail($resultado['id']);
+        $this->assertEquals('primaria', $entrevista->nivel);
+        $this->assertEquals('F', $entrevista->estudiante_sexo);
+        $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['oblig_eucaristia'] ?? null);
+        $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['compromiso_pago'] ?? null);
+        $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['autoriza_actividades'] ?? null);
+
+        $editResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevista));
+        $editResp->assertStatus(200);
+        $editResp->assertSee('S/ 40.00', false);
+        $editResp->assertSee('oblig_eucaristia', false);
+        $editResp->assertSee('autoriza_actividades', false);
+        $editResp->assertSee("'F'", false);
+
+        if (file_exists($tempFile)) {
+            @unlink($tempFile);
+        }
+    }
+
+    public function test_edicion_en_linea_secundaria_incluye_texto_pension_y_sexo_importado(): void
+    {
+        $entrevistaSecundaria = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grado_postula' => '1° Secundaria',
+            'estudiante_dni' => '75554443',
+            'estudiante_nombres' => 'Matias',
+            'estudiante_apellido_paterno' => 'Navarro',
+            'estudiante_apellido_materno' => 'Castillo',
+            'estudiante_sexo' => 'M',
+            'estado_entrevista' => 'completada',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+            'respuestas_cuestionario' => [
+                'compromiso_pago' => 'Sí',
+                'oblig_actividades_ie' => 'Sí',
+                'autoriza_actividades' => 'Sí',
+            ],
+        ]);
+
+        $editResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevistaSecundaria));
+        $editResp->assertStatus(200);
+        $editResp->assertSee('S/ 50.00', false);
+        $editResp->assertSee('oblig_actividades_ie', false);
+        $editResp->assertSee('autoriza_actividades', false);
+        $editResp->assertSee("'M'", false);
     }
 }

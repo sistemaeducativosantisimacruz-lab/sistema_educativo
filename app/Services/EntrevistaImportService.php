@@ -88,15 +88,24 @@ class EntrevistaImportService
         $conformidadRaw = strtoupper(trim((string)($datos['conformidad'] ?? 'CONFORME')));
         $resultadoConformidad = (str_contains($conformidadRaw, 'NO')) ? 'NO CONFORME' : 'CONFORME';
 
+        // Normalizar Sexo del estudiante ('M' / 'F')
+        $sexo = self::normalizarSexo((string)($datos['est_sexo'] ?? $datos['estudiante_sexo'] ?? $datos['sexo'] ?? ''));
+
         // Recopilar respuestas completas del cuestionario (excluyendo datos básicos de personas)
         $excluidos = [
-            'grado', 'est_nombres', 'est_fecha_nacimiento', 'est_dni',
+            'grado', 'est_nombres', 'est_sexo', 'estudiante_sexo', 'sexo', 'est_fecha_nacimiento', 'est_dni',
             'padre_nombres', 'padre_dni', 'padre_grado_estudios', 'padre_ocupacion', 'padre_domicilio', 'padre_telefono',
             'madre_nombres', 'madre_dni', 'madre_grado_estudios', 'madre_ocupacion', 'madre_domicilio', 'madre_telefono',
             'apoderado_nombres', 'apoderado_dni', 'apoderado_grado_estudios', 'apoderado_ocupacion', 'apoderado_domicilio', 'apoderado_telefono',
-            'conformidad', 'fecha_entrevista'
+            'conformidad', 'fecha_entrevista', '_es_secundaria'
         ];
         $cuestionario = array_diff_key($datos, array_flip($excluidos));
+
+        if ($sexo === 'M' && empty($cuestionario['norma_cabello_trenzado'])) {
+            $cuestionario['norma_cabello_trenzado'] = 'No aplica';
+        } elseif ($sexo === 'F' && empty($cuestionario['norma_corte_cabello'])) {
+            $cuestionario['norma_corte_cabello'] = 'No aplica';
+        }
 
         // Guardar o actualizar registro de entrevista
         // Buscamos por nombre de archivo origen o por DNI + apellidos/nombres.
@@ -124,6 +133,7 @@ class EntrevistaImportService
             'estudiante_nombres' => mb_strtoupper($nombres),
             'estudiante_apellido_paterno' => mb_strtoupper($paterno),
             'estudiante_apellido_materno' => mb_strtoupper($materno),
+            'estudiante_sexo' => $sexo,
             'estudiante_fecha_nacimiento' => $fechaNacimiento,
             'colegio_procedencia' => $datos['colegio_procedencia'] ?? ($datos['colegio_inicial'] ?? null),
                 
@@ -177,107 +187,37 @@ class EntrevistaImportService
     public static array $mapaFilasFichaPrimaria = [
         7 => 'grado',
         9 => 'est_nombres',
-        10 => 'est_fecha_nacimiento',
-        11 => 'est_dni',
-        12 => 'padre_nombres',
-        13 => 'padre_dni',
-        14 => 'padre_grado_estudios',
-        15 => 'padre_ocupacion',
-        16 => 'padre_domicilio',
-        17 => 'padre_telefono',
-        18 => 'madre_nombres',
-        19 => 'madre_dni',
-        20 => 'madre_grado_estudios',
-        21 => 'madre_ocupacion',
-        22 => 'madre_domicilio',
-        23 => 'madre_telefono',
-        24 => 'apoderado_nombres',
-        25 => 'apoderado_dni',
-        26 => 'apoderado_grado_estudios',
-        27 => 'apoderado_ocupacion',
-        28 => 'apoderado_domicilio',
-        29 => 'apoderado_telefono',
-        31 => 'num_hermanos',
-        32 => 'vive_con',
-        33 => 'hermanos_en_ie',
-        34 => 'hermanos_en_ie_cantidad',
-        35 => 'hermanos_en_ie_nombres',
-        36 => 'acuerdo_comunion',
-        38 => 'parroquia',
-        39 => 'comunidad_zonal',
-        40 => 'sacramento_bautizo',
-        41 => 'sacramento_eucaristia',
-        42 => 'eucaristia_importante',
-        43 => 'eucaristia_por_que',
-        44 => 'eucaristia_dia',
-        46 => 'padres_casados',
-        47 => 'estado_conyugal',
-        48 => 'enfermedad',
-        49 => 'conoce_diagnostico',
-        50 => 'diagnostico_cual',
-        52 => 'patria_potestad',
-        53 => 'persona_dispuesta',
-        56 => 'oblig_reuniones_aula',
-        57 => 'oblig_atencion_padres',
-        58 => 'oblig_escuela_padres',
-        59 => 'oblig_eucaristia',
-        60 => 'oblig_conservacion',
-        61 => 'oblig_multa_apafa',
-        63 => 'norma_horario',
-        64 => 'norma_corte_cabello',
-        65 => 'norma_cabello_trenzado',
-        66 => 'norma_uniforme',
-        67 => 'norma_asistencia',
-        69 => 'compromiso_pago',
-        71 => 'autoriza_comunicacion',
-        72 => 'autoriza_fotos_videos',
-        73 => 'autoriza_actividades',
-        74 => 'autoriza_atencion_medica',
-        75 => 'autoriza_regresa_solo',
-        76 => 'recoge_nombre',
-        77 => 'recoge_dni',
-        78 => 'acuerdo_integracion_aulas',
-        80 => 'conformidad',
-        81 => 'fecha_entrevista',
-    ];
-
-    /**
-     * Mapeo oficial de fila de la hoja Ficha a código de campo para SECUNDARIA.
-     */
-    public static array $mapaFilasFichaSecundaria = [
-        7 => 'grado',
-        9 => 'est_nombres',
-        10 => 'est_fecha_nacimiento',
-        11 => 'est_dni',
-        12 => 'padre_nombres',
-        13 => 'padre_dni',
-        14 => 'padre_grado_estudios',
-        15 => 'padre_ocupacion',
-        16 => 'padre_domicilio',
-        17 => 'padre_telefono',
-        18 => 'madre_nombres',
-        19 => 'madre_dni',
-        20 => 'madre_grado_estudios',
-        21 => 'madre_ocupacion',
-        22 => 'madre_domicilio',
-        23 => 'madre_telefono',
-        24 => 'apoderado_nombres',
-        25 => 'apoderado_dni',
-        26 => 'apoderado_grado_estudios',
-        27 => 'apoderado_ocupacion',
-        28 => 'apoderado_domicilio',
-        29 => 'apoderado_telefono',
-        31 => 'num_hermanos',
-        32 => 'vive_con',
-        33 => 'hermanos_en_ie',
-        34 => 'hermanos_en_ie_cantidad',
-        35 => 'hermanos_en_ie_nombres',
-        36 => 'acuerdo_comunion',
-        38 => 'parroquia',
-        39 => 'comunidad_zonal',
-        40 => 'sacramento_bautizo',
-        41 => 'sacramento_eucaristia',
-        42 => 'sacramento_confirmacion',
+        10 => 'est_sexo',
+        11 => 'est_fecha_nacimiento',
+        12 => 'est_dni',
+        13 => 'padre_nombres',
+        14 => 'padre_dni',
+        15 => 'padre_grado_estudios',
+        16 => 'padre_ocupacion',
+        17 => 'padre_domicilio',
+        18 => 'padre_telefono',
+        19 => 'madre_nombres',
+        20 => 'madre_dni',
+        21 => 'madre_grado_estudios',
+        22 => 'madre_ocupacion',
+        23 => 'madre_domicilio',
+        24 => 'madre_telefono',
+        25 => 'apoderado_nombres',
+        26 => 'apoderado_dni',
+        27 => 'apoderado_grado_estudios',
+        28 => 'apoderado_ocupacion',
+        29 => 'apoderado_domicilio',
+        30 => 'apoderado_telefono',
+        32 => 'num_hermanos',
+        33 => 'vive_con',
+        34 => 'hermanos_en_ie',
+        35 => 'hermanos_en_ie_cantidad',
+        36 => 'hermanos_en_ie_nombres',
+        37 => 'acuerdo_comunion',
+        39 => 'parroquia',
+        40 => 'comunidad_zonal',
+        41 => 'sacramento_bautizo',
+        42 => 'sacramento_eucaristia',
         43 => 'eucaristia_importante',
         44 => 'eucaristia_por_que',
         45 => 'eucaristia_dia',
@@ -291,8 +231,8 @@ class EntrevistaImportService
         57 => 'oblig_reuniones_aula',
         58 => 'oblig_atencion_padres',
         59 => 'oblig_escuela_padres',
-        60 => 'oblig_conservacion',
-        61 => 'oblig_actividades_ie',
+        60 => 'oblig_eucaristia',
+        61 => 'oblig_conservacion',
         62 => 'oblig_multa_apafa',
         64 => 'norma_horario',
         65 => 'norma_corte_cabello',
@@ -310,6 +250,78 @@ class EntrevistaImportService
         79 => 'acuerdo_integracion_aulas',
         81 => 'conformidad',
         82 => 'fecha_entrevista',
+    ];
+
+    /**
+     * Mapeo oficial de fila de la hoja Ficha a código de campo para SECUNDARIA.
+     */
+    public static array $mapaFilasFichaSecundaria = [
+        7 => 'grado',
+        9 => 'est_nombres',
+        10 => 'est_sexo',
+        11 => 'est_fecha_nacimiento',
+        12 => 'est_dni',
+        13 => 'padre_nombres',
+        14 => 'padre_dni',
+        15 => 'padre_grado_estudios',
+        16 => 'padre_ocupacion',
+        17 => 'padre_domicilio',
+        18 => 'padre_telefono',
+        19 => 'madre_nombres',
+        20 => 'madre_dni',
+        21 => 'madre_grado_estudios',
+        22 => 'madre_ocupacion',
+        23 => 'madre_domicilio',
+        24 => 'madre_telefono',
+        25 => 'apoderado_nombres',
+        26 => 'apoderado_dni',
+        27 => 'apoderado_grado_estudios',
+        28 => 'apoderado_ocupacion',
+        29 => 'apoderado_domicilio',
+        30 => 'apoderado_telefono',
+        32 => 'num_hermanos',
+        33 => 'vive_con',
+        34 => 'hermanos_en_ie',
+        35 => 'hermanos_en_ie_cantidad',
+        36 => 'hermanos_en_ie_nombres',
+        37 => 'acuerdo_comunion',
+        39 => 'parroquia',
+        40 => 'comunidad_zonal',
+        41 => 'sacramento_bautizo',
+        42 => 'sacramento_eucaristia',
+        43 => 'sacramento_confirmacion',
+        44 => 'eucaristia_importante',
+        45 => 'eucaristia_por_que',
+        46 => 'eucaristia_dia',
+        48 => 'padres_casados',
+        49 => 'estado_conyugal',
+        50 => 'enfermedad',
+        51 => 'conoce_diagnostico',
+        52 => 'diagnostico_cual',
+        54 => 'patria_potestad',
+        55 => 'persona_dispuesta',
+        58 => 'oblig_reuniones_aula',
+        59 => 'oblig_atencion_padres',
+        60 => 'oblig_escuela_padres',
+        61 => 'oblig_conservacion',
+        62 => 'oblig_actividades_ie',
+        63 => 'oblig_multa_apafa',
+        65 => 'norma_horario',
+        66 => 'norma_corte_cabello',
+        67 => 'norma_cabello_trenzado',
+        68 => 'norma_uniforme',
+        69 => 'norma_asistencia',
+        71 => 'compromiso_pago',
+        73 => 'autoriza_comunicacion',
+        74 => 'autoriza_fotos_videos',
+        75 => 'autoriza_actividades',
+        76 => 'autoriza_atencion_medica',
+        77 => 'autoriza_regresa_solo',
+        78 => 'recoge_nombre',
+        79 => 'recoge_dni',
+        80 => 'acuerdo_integracion_aulas',
+        82 => 'conformidad',
+        83 => 'fecha_entrevista',
     ];
 
     /**
@@ -362,12 +374,15 @@ class EntrevistaImportService
                             throw new \Exception("La plantilla de entrevista no contiene datos del estudiante (campos est_nombres y est_dni vacíos).");
                         }
 
-                        // Verificar si la hoja Ficha indica secundaria
+                        // Verificar si la hoja Ficha indica secundaria y respaldar est_sexo si Exportación no lo recalculó
                         $sheetFicha = $spreadsheet->getSheetByName('Ficha');
                         if ($sheetFicha) {
                             $textoEncabezado = (string)$sheetFicha->getCell('A1')->getValue() . ' ' . (string)$sheetFicha->getCell('B7')->getValue();
                             if (stripos($textoEncabezado, 'secundaria') !== false) {
                                 $diccionario['_es_secundaria'] = true;
+                            }
+                            if (empty($diccionario['est_sexo']) && stripos((string)$sheetFicha->getCell('B10')->getValue(), 'sexo') !== false) {
+                                $diccionario['est_sexo'] = trim((string)$sheetFicha->getCell('C10')->getValue());
                             }
                         }
 
@@ -380,14 +395,25 @@ class EntrevistaImportService
         // Estrategia 2: Lectura directa de la hoja «Ficha» por número de fila según nivel
         $sheetFicha = $spreadsheet->getSheetByName('Ficha') ?? $spreadsheet->getActiveSheet();
         if ($sheetFicha) {
-            $posibleDni = preg_replace('/\D/', '', (string)$sheetFicha->getCell('C11')->getValue());
-            $posibleNombre = trim((string)$sheetFicha->getCell('C9')->getValue());
-
             // Detectar si la ficha corresponde a secundaria
             $textoEncabezado = (string)$sheetFicha->getCell('A1')->getValue() . ' ' . (string)$sheetFicha->getCell('B7')->getValue();
             $esSecundaria = (stripos($textoEncabezado, 'secundaria') !== false);
 
-            $mapaFilas = $esSecundaria ? self::$mapaFilasFichaSecundaria : self::$mapaFilasFichaPrimaria;
+            $mapaBase = $esSecundaria ? self::$mapaFilasFichaSecundaria : self::$mapaFilasFichaPrimaria;
+            $tieneFilaSexo = stripos((string)$sheetFicha->getCell('B10')->getValue(), 'sexo') !== false;
+
+            if ($tieneFilaSexo) {
+                $mapaFilas = $mapaBase;
+            } else {
+                // Compatibilidad retroactiva con plantillas antiguas sin fila 10 de Sexo
+                $mapaFilas = [];
+                foreach ($mapaBase as $fila => $codigo) {
+                    if ($fila === 10) {
+                        continue;
+                    }
+                    $mapaFilas[$fila > 10 ? $fila - 1 : $fila] = $codigo;
+                }
+            }
 
             foreach ($mapaFilas as $fila => $codigo) {
                 $val = $sheetFicha->getCell("C{$fila}")->getValue();
@@ -424,6 +450,24 @@ class EntrevistaImportService
         }
 
         return $diccionario;
+    }
+
+    /**
+     * Normaliza valores de sexo/género ingresados desde Excel o formulario ('M' / 'F').
+     */
+    public static function normalizarSexo(?string $raw): ?string
+    {
+        $clean = mb_strtoupper(trim((string) $raw), 'UTF-8');
+        if ($clean === '') {
+            return null;
+        }
+        if (in_array($clean, ['M', 'MASCULINO', 'HOMBRE', 'VARON', 'VARÓN'], true) || str_starts_with($clean, 'MASC')) {
+            return 'M';
+        }
+        if (in_array($clean, ['F', 'FEMENINO', 'MUJER'], true) || str_starts_with($clean, 'FEM')) {
+            return 'F';
+        }
+        return null;
     }
 
     /**
@@ -880,8 +924,9 @@ class EntrevistaImportService
             'oblig_reuniones_aula' => $datos['oblig_reuniones_aula'] ?? '',
             'oblig_atencion_padres' => $datos['oblig_atencion_padres'] ?? '',
             'oblig_escuela_padres' => $datos['oblig_escuela_padres'] ?? '',
+            'oblig_eucaristia' => $datos['oblig_eucaristia'] ?? ($nivel === 'primaria' ? '' : 'No aplica'),
             'oblig_conservacion' => $datos['oblig_conservacion'] ?? '',
-            'oblig_actividades_ie' => $datos['oblig_actividades_ie'] ?? '',
+            'oblig_actividades_ie' => $datos['oblig_actividades_ie'] ?? ($nivel === 'secundaria' ? '' : 'No aplica'),
             'oblig_multa_apafa' => $datos['oblig_multa_apafa'] ?? '',
             'norma_horario' => $datos['norma_horario'] ?? '',
             'norma_corte_cabello' => $corteCabello,
@@ -1089,9 +1134,11 @@ class EntrevistaImportService
         ]);
 
         // Campos del Formato 1
+        $montoCompromiso = $nivelNorm === 'secundaria' ? 'S/ 50.00' : 'S/ 40.00';
         $campos = [
-            ['—', 'Proceso de matrícula 2027 – Grado al que postula', $nivel === 'secundaria' ? '1° Secundaria' : '1° Primaria', 'Completo', 'Elegir grado', 'grado'],
+            ['—', 'Proceso de matrícula 2027 – Grado al que postula', $nivelNorm === 'secundaria' ? '1° Secundaria' : '1° Primaria', 'Completo', 'Elegir grado', 'grado'],
             ['1', 'Nombre y apellidos del estudiante', '', 'Falta', 'Ej.: Lucía Fernanda Pérez Rojas', 'est_nombres'],
+            ['1.1', 'Sexo del estudiante', '', 'Falta', 'Masculino / Femenino', 'est_sexo'],
             ['2', 'Fecha de nacimiento', '', 'Falta', 'dd/mm/aaaa. Ej.: 14/03/2018', 'est_fecha_nacimiento'],
             ['2.1', 'D.N.I. del estudiante', '', 'Falta', '8 dígitos. Ej.: 71234567', 'est_dni'],
             ['3', 'Nombres y apellidos del Padre', '', 'Falta', 'Ej.: Juan Carlos Pérez Díaz', 'padre_nombres'],
@@ -1141,7 +1188,7 @@ class EntrevistaImportService
             ['35.2', 'Norma: Corte de cabello escolar', '', 'Falta', 'Sí / No', 'norma_corte_cabello'],
             ['35.3', 'Norma: Cabello trenzado sin maquillaje', '', 'Falta', 'Sí / No', 'norma_cabello_trenzado'],
             ['35.4', 'Norma: Uso de uniforme completo', '', 'Falta', 'Sí / No', 'norma_uniforme'],
-            ['36', 'Compromiso económico (Pensión S/. 40.00 mensual)', '', 'Falta', 'Sí / No', 'compromiso_pago'],
+            ['36', "Compromiso económico (Pensión {$montoCompromiso} mensual)", '', 'Falta', 'Sí / No', 'compromiso_pago'],
             ['37.1', 'Autorizo comunicación por WhatsApp y llamadas', '', 'Falta', 'Sí / No', 'autoriza_comunicacion'],
             ['37.2', 'Autorizo uso de fotos y videos pedagógicos', '', 'Falta', 'Sí / No', 'autoriza_fotos_videos'],
             ['37.3', 'Autorizo participación en paseos y desfiles', '', 'Falta', 'Sí / No', 'autoriza_actividades'],

@@ -823,6 +823,7 @@
                         <select x-model="respuestas.estado_conyugal" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Religioso">Religioso</option>
+                            <option value="Eclesiástico">Eclesiástico</option>
                             <option value="Civil">Civil</option>
                             <option value="Civil y Religioso">Civil y Religioso</option>
                             <option value="Conviviente">Conviviente</option>
@@ -889,7 +890,9 @@
                     <!-- HORARIO DE ENTRADA -->
                     <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between">
                         <span class="text-xs text-black">
-                            <strong class="font-black text-black">Horario de entrada:</strong> Ingreso a la IE es 6:45 am. Puerta se cierra 7:00 am.
+                            <strong class="font-black text-black">Horario de entrada:</strong>
+                            <span x-show="nivel === 'primaria'">La entrada a la IE es 7:05 am (puerta cierra 7:15 am) y por la tarde Ed. Física/Inglés 2:15 pm a 5:30 pm. (R.M. N.° 613-2026-MINEDU)</span>
+                            <span x-show="nivel === 'secundaria'" x-cloak>La entrada de los estudiantes a la IE es a las 6:45 am, la puerta se cerrará a las 6:50 am. (R.M. N.° 613-2026-MINEDU)</span>
                         </span>
                         <select x-model="respuestas.norma_horario" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
                             <option value="">-- Seleccionar --</option>
@@ -972,12 +975,18 @@
                         </select>
                     </div>
 
-                    <!-- COMPROMISO ECONÓMICO -->
-                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between">
-                        <span class="text-xs text-black">
-                            <strong class="font-black text-black">Compromiso económico de pensiones</strong> en fechas establecidas.
-                        </span>
-                        <select x-model="respuestas.compromiso_pago" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
+                    <!-- COMPROMISO ECONÓMICO (R.M. 483-89: S/ 40.00 PRIMARIA / S/ 50.00 SECUNDARIA) -->
+                    <div class="md:col-span-2 p-4 rounded-xl border-2 border-amber-300 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="text-xs text-black leading-relaxed">
+                            <strong class="font-black text-black uppercase tracking-wide block mb-1">Compromiso Económico (R.M. 483-89) <span class="text-rose-600">*</span></strong>
+                            <span x-show="nivel === 'primaria'">
+                                Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 40.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año 2026; caso contrario, ¿asumirá un adicional por su impuntualidad?
+                            </span>
+                            <span x-show="nivel === 'secundaria'" x-cloak>
+                                Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 50.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año 2026; caso contrario, ¿asumirá un adicional por su impuntualidad?
+                            </span>
+                        </div>
+                        <select x-model="respuestas.compromiso_pago" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black shrink-0 sm:ml-3">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1013,8 +1022,17 @@
                     </div>
 
                     <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
-                        <span>Escuela para Padres</span>
+                        <span>Escuela para Padres / Jornadas</span>
                         <select x-model="respuestas.oblig_escuela_padres" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                            <option value="">-- Seleccionar --</option>
+                            <option value="Sí">Sí</option>
+                            <option value="No">No</option>
+                        </select>
+                    </div>
+
+                    <div x-show="nivel === 'primaria'" class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                        <span>Participación activa en Eucaristía</span>
+                        <select x-model="respuestas.oblig_eucaristia" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1024,6 +1042,15 @@
                     <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
                         <span>Conservación de ambientes</span>
                         <select x-model="respuestas.oblig_conservacion" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                            <option value="">-- Seleccionar --</option>
+                            <option value="Sí">Sí</option>
+                            <option value="No">No</option>
+                        </select>
+                    </div>
+
+                    <div x-show="nivel === 'secundaria'" x-cloak class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                        <span>Actividades programadas por la IE</span>
+                        <select x-model="respuestas.oblig_actividades_ie" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1060,6 +1087,15 @@
                     <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
                         <span>Uso de fotos y videos</span>
                         <select x-model="respuestas.autoriza_fotos_videos" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                            <option value="">-- Seleccionar --</option>
+                            <option value="Sí">Sí</option>
+                            <option value="No">No</option>
+                        </select>
+                    </div>
+
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                        <span>Actividades dentro/fuera (paseos, desfiles)</span>
+                        <select x-model="respuestas.autoriza_actividades" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1516,6 +1552,7 @@
                 oblig_reuniones_aula: '',
                 oblig_atencion_padres: '',
                 oblig_escuela_padres: '',
+                oblig_eucaristia: '',
                 oblig_conservacion: '',
                 oblig_actividades_ie: '',
                 oblig_multa_apafa: '',
@@ -1557,7 +1594,7 @@
             viveConOtro: '',
 
             // Opciones Pregunta 27.3 (Días Eucaristía) - SIN EMOJIS
-            opcionesEucaristiaDias: ['Sábados', 'Domingos', 'Días de semana', 'Misas especiales', 'Otro'],
+            opcionesEucaristiaDias: ['Sábados', 'Domingos', 'Días de semana', 'Misas especiales', 'No participa', 'Otro'],
             eucaristiaDiasSelected: [],
             eucaristiaDiaOtro: '',
 
@@ -1594,31 +1631,61 @@
             debounceTimer: null,
 
             initForm() {
-                // Parsear vive_con inicial si existe
+                // Parsear vive_con inicial si existe (compatible con listas del Excel)
                 if (this.respuestas.vive_con) {
                     const partes = this.respuestas.vive_con.split(',').map(s => s.trim());
                     partes.forEach(p => {
-                        const existe = this.opcionesConvivencia.find(o => o.id === p);
-                        if (existe) {
-                            this.viveConSelected.push(p);
-                        } else if (p) {
-                            if (!this.viveConSelected.includes('Otro')) this.viveConSelected.push('Otro');
-                            this.viveConOtro = p;
+                        const low = p.toLowerCase();
+                        if (low === 'papá y mamá' || low === 'papa y mama') {
+                            if (!this.viveConSelected.includes('Papá')) this.viveConSelected.push('Papá');
+                            if (!this.viveConSelected.includes('Mamá')) this.viveConSelected.push('Mamá');
+                        } else if (low === 'solo mamá' || low === 'solo mama') {
+                            if (!this.viveConSelected.includes('Mamá')) this.viveConSelected.push('Mamá');
+                        } else if (low === 'solo papá' || low === 'solo papa') {
+                            if (!this.viveConSelected.includes('Papá')) this.viveConSelected.push('Papá');
+                        } else {
+                            const existe = this.opcionesConvivencia.find(o => o.id === p);
+                            if (existe) {
+                                if (!this.viveConSelected.includes(p)) this.viveConSelected.push(p);
+                            } else if (p) {
+                                if (!this.viveConSelected.includes('Otro')) this.viveConSelected.push('Otro');
+                                this.viveConOtro = p;
+                            }
                         }
                     });
                 }
 
-                // Parsear eucaristia_dia inicial si existe
+                // Parsear eucaristia_dia inicial si existe (compatible con listas del Excel)
                 if (this.respuestas.eucaristia_dia) {
                     const dias = this.respuestas.eucaristia_dia.split(',').map(s => s.trim());
                     dias.forEach(d => {
-                        if (this.opcionesEucaristiaDias.includes(d)) {
-                            this.eucaristiaDiasSelected.push(d);
+                        const low = d.toLowerCase();
+                        if (low === 'sábado' || low === 'sabado' || low === 'sábados' || low === 'sabados') {
+                            if (!this.eucaristiaDiasSelected.includes('Sábados')) this.eucaristiaDiasSelected.push('Sábados');
+                        } else if (low === 'domingo' || low === 'domingos') {
+                            if (!this.eucaristiaDiasSelected.includes('Domingos')) this.eucaristiaDiasSelected.push('Domingos');
+                        } else if (low.includes('sábado y domingo') || low.includes('sabado y domingo')) {
+                            if (!this.eucaristiaDiasSelected.includes('Sábados')) this.eucaristiaDiasSelected.push('Sábados');
+                            if (!this.eucaristiaDiasSelected.includes('Domingos')) this.eucaristiaDiasSelected.push('Domingos');
+                        } else if (this.opcionesEucaristiaDias.includes(d)) {
+                            if (!this.eucaristiaDiasSelected.includes(d)) this.eucaristiaDiasSelected.push(d);
                         } else if (d) {
                             if (!this.eucaristiaDiasSelected.includes('Otro')) this.eucaristiaDiasSelected.push('Otro');
                             this.eucaristiaDiaOtro = d;
                         }
                     });
+                }
+
+                // Inicializar hermanos importados desde Excel si hermanosDatos vino vacío
+                if ((!this.hermanosDatos || this.hermanosDatos.length === 0)
+                    && this.respuestas.hermanos_en_ie_nombres
+                    && String(this.respuestas.hermanos_en_ie_nombres).trim() !== ''
+                    && String(this.respuestas.hermanos_en_ie_nombres).trim().toLowerCase() !== 'no aplica') {
+                    this.hermanosDatos = String(this.respuestas.hermanos_en_ie_nombres)
+                        .split(';')
+                        .map(s => s.trim())
+                        .filter(Boolean)
+                        .map(nom => ({ id: null, dni: '', nombre: nom.toUpperCase(), grado: '' }));
                 }
 
                 // Inicializar personas autorizadas a recoger al estudiante
@@ -2029,8 +2096,14 @@
                 if (!this.respuestas.oblig_escuela_padres) {
                     faltantes.push('Obligación: Escuela para Padres');
                 }
+                if (this.nivel === 'primaria' && !this.respuestas.oblig_eucaristia) {
+                    faltantes.push('Obligación: Participación activa en Eucaristía');
+                }
                 if (!this.respuestas.oblig_conservacion) {
                     faltantes.push('Obligación: Conservación de ambientes');
+                }
+                if (this.nivel === 'secundaria' && !this.respuestas.oblig_actividades_ie) {
+                    faltantes.push('Obligación: Actividades programadas por la IE');
                 }
                 if (!this.respuestas.oblig_multa_apafa) {
                     faltantes.push('Obligación: Multa APAFA');
@@ -2043,6 +2116,9 @@
                 }
                 if (!this.respuestas.autoriza_fotos_videos) {
                     faltantes.push('Autorización: Fotos y videos');
+                }
+                if (!this.respuestas.autoriza_actividades) {
+                    faltantes.push('Autorización: Actividades dentro y fuera de la IE');
                 }
                 if (!this.respuestas.autoriza_atencion_medica) {
                     faltantes.push('Autorización: Atención médica');

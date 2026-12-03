@@ -12,10 +12,10 @@
                     Gestión de fichas de entrevista a padres para nuevos postulantes (A Primaria y Secundaria).
                 </p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">
+            <div x-data class="flex flex-wrap items-center gap-3">
                 <!-- Botón para abrir filtro de Descargar Consolidado -->
                 <button type="button"
-                        @click="$dispatch('abrir-consolidado-modal')"
+                        onclick="window.dispatchEvent(new CustomEvent('abrir-consolidado-modal'))"
                         class="inline-flex items-center gap-2 px-4 py-2 bg-[#1F4E79] hover:bg-[#163a5c] text-white rounded-lg font-semibold text-xs uppercase tracking-wider shadow-sm transition"
                         title="Filtrar por nivel y grados para descargar el consolidado estadístico en Excel">
                     <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
