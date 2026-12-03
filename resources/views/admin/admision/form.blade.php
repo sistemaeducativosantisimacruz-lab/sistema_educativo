@@ -394,9 +394,18 @@
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- PADRE -->
-                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-300 space-y-3">
-                        <div class="font-black text-xs text-black uppercase flex items-center gap-1.5 border-b border-gray-300 pb-1.5">
+                    <div class="p-4 rounded-xl border-2 space-y-3 transition-all"
+                         :class="apoderadoRol === 'PADRE' ? 'bg-white border-black ring-2 ring-black/10' : 'bg-gray-50 border-gray-300'">
+                        <div class="font-black text-xs text-black uppercase flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-300 pb-1.5">
                             <span>Datos del Padre</span>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer px-2 py-0.5 rounded-md border text-[10px] font-black transition-all select-none"
+                                   :class="apoderadoRol === 'PADRE' ? 'bg-black text-white border-black' : 'bg-white text-black border-gray-400 hover:bg-gray-100'">
+                                <input type="checkbox"
+                                       :checked="apoderadoRol === 'PADRE'"
+                                       @change="toggleApoderado('PADRE', $event.target.checked)"
+                                       class="rounded border-gray-400 text-black focus:ring-black w-3.5 h-3.5">
+                                <span>Es el apoderado</span>
+                            </label>
                         </div>
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">DNI del Padre</label>
@@ -444,13 +453,24 @@
                     </div>
 
                     <!-- MADRE -->
-                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-300 space-y-3">
-                        <div class="font-black text-xs text-black uppercase flex items-center justify-between border-b border-gray-300 pb-1.5">
+                    <div class="p-4 rounded-xl border-2 space-y-3 transition-all"
+                         :class="apoderadoRol === 'MADRE' ? 'bg-white border-black ring-2 ring-black/10' : 'bg-gray-50 border-gray-300'">
+                        <div class="font-black text-xs text-black uppercase flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-300 pb-1.5">
                             <span>Datos de la Madre</span>
-                            <button type="button" @click="madreDomicilio = padreDomicilio; triggerAutosave()" 
-                                    class="text-[10px] text-black font-black underline">
-                                Mismo domicilio que padre
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" @click="madreDomicilio = padreDomicilio; triggerAutosave()" 
+                                        class="text-[10px] text-black font-black underline">
+                                    Mismo domicilio que padre
+                                </button>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer px-2 py-0.5 rounded-md border text-[10px] font-black transition-all select-none"
+                                       :class="apoderadoRol === 'MADRE' ? 'bg-black text-white border-black' : 'bg-white text-black border-gray-400 hover:bg-gray-100'">
+                                    <input type="checkbox"
+                                           :checked="apoderadoRol === 'MADRE'"
+                                           @change="toggleApoderado('MADRE', $event.target.checked)"
+                                           class="rounded border-gray-400 text-black focus:ring-black w-3.5 h-3.5">
+                                    <span>Es la apoderada</span>
+                                </label>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">DNI de la Madre</label>
@@ -498,42 +518,60 @@
                     </div>
 
                     <!-- APODERADO -->
-                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-300 space-y-3">
-                        <div class="font-black text-xs text-black uppercase flex items-center justify-between border-b border-gray-300 pb-1.5">
-                            <span>Datos del Apoderado (si corresponde)</span>
+                    <div class="p-4 rounded-xl border-2 space-y-3 transition-all"
+                         :class="apoderadoRol !== '' ? 'bg-gray-100 border-black' : 'bg-gray-50 border-gray-300'">
+                        <div class="font-black text-xs text-black uppercase flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-300 pb-1.5">
+                            <span>Datos del Apoderado</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-black"
+                                  :class="apoderadoRol !== '' ? 'bg-black text-white' : 'bg-white text-gray-700 border border-gray-400'"
+                                  x-text="apoderadoRol === 'PADRE' ? 'Autocompletado: Padre' : (apoderadoRol === 'MADRE' ? 'Autocompletado: Madre' : 'Otra persona (Manual)')">
+                            </span>
                         </div>
+                        <p class="text-[10px] font-semibold text-gray-700 leading-tight" x-show="apoderadoRol !== ''">
+                            Los datos se llenan y actualizan automáticamente desde <strong x-text="apoderadoRol === 'PADRE' ? 'el Padre' : 'la Madre'"></strong>. Desmarque el check si el apoderado es otra persona.
+                        </p>
+                        <p class="text-[10px] font-semibold text-gray-600 leading-tight" x-show="apoderadoRol === ''">
+                            Si el apoderado es papá o mamá, marque el check dentro de sus datos; si es otra persona, llene este bloque manualmente.
+                        </p>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[11px] font-black text-black mb-0.5">Parentesco</label>
-                                <input type="text" x-model="apoderadoParentesco" @input="triggerAutosave()" placeholder="Ej.: Tía, Abuela"
+                                <input type="text" x-model="apoderadoParentesco" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" placeholder="Ej.: Tía, Abuela"
+                                       :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
                                        class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black uppercase text-black font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-black text-black mb-0.5">DNI Apoderado</label>
-                                <input type="text" x-model="apoderadoDni" @input="triggerAutosave()" maxlength="8" placeholder="8 dígitos"
+                                <input type="text" x-model="apoderadoDni" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" maxlength="8" placeholder="8 dígitos"
+                                       :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
                                        class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-mono">
                             </div>
                         </div>
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">Nombres y Apellidos</label>
-                            <input type="text" x-model="apoderadoNombres" @input="triggerAutosave()" placeholder="Ej.: Rosa Díaz Vega"
+                            <input type="text" x-model="apoderadoNombres" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" placeholder="Ej.: Rosa Díaz Vega"
+                                   :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
                                    class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black uppercase font-bold text-black">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
                                 <label class="block text-[11px] font-black text-black mb-0.5">Teléfono</label>
-                                <input type="text" x-model="apoderadoTelefono" @input="triggerAutosave()" placeholder="Ej.: 987654321"
+                                <input type="text" x-model="apoderadoTelefono" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" placeholder="Ej.: 987654321"
+                                       :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
                                        class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-black text-black mb-0.5">Ocupación</label>
-                                <input type="text" x-model="apoderadoOcupacion" @input="triggerAutosave()" placeholder="Ej.: Docente"
+                                <input type="text" x-model="apoderadoOcupacion" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" placeholder="Ej.: Docente"
+                                       :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
                                        class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black uppercase text-black font-semibold">
                             </div>
                         </div>
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">Grado de Estudios</label>
-                            <select x-model="apoderadoGradoEstudios" @change="triggerAutosave()" class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
+                            <select x-model="apoderadoGradoEstudios" @change="triggerAutosave()" :disabled="apoderadoRol !== ''"
+                                    :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
+                                    class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
                                 <option value="">-- Seleccionar --</option>
                                 <option value="Sin estudios">Sin estudios</option>
                                 <option value="Primaria incompleta">Primaria incompleta</option>
@@ -549,7 +587,8 @@
                         </div>
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">Domicilio</label>
-                            <input type="text" x-model="apoderadoDomicilio" @input="triggerAutosave()" placeholder="Ej.: Jr. Lima 456"
+                            <input type="text" x-model="apoderadoDomicilio" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" placeholder="Ej.: Jr. Lima 456"
+                                   :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
                                    class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black text-black font-semibold">
                         </div>
                     </div>
@@ -1492,6 +1531,22 @@
             init() {
                 window.entrevistaFormAnoLectivo = this.anoLectivo;
                 this.$watch('anoLectivo', val => { window.entrevistaFormAnoLectivo = val; });
+
+                ['padreDni', 'padreNombres', 'padreTelefono', 'padreOcupacion', 'padreGradoEstudios', 'padreDomicilio'].forEach(campo => {
+                    this.$watch(campo, () => {
+                        if (this.apoderadoRol === 'PADRE') {
+                            this.sincronizarDatosApoderado();
+                        }
+                    });
+                });
+
+                ['madreDni', 'madreNombres', 'madreTelefono', 'madreOcupacion', 'madreGradoEstudios', 'madreDomicilio'].forEach(campo => {
+                    this.$watch(campo, () => {
+                        if (this.apoderadoRol === 'MADRE') {
+                            this.sincronizarDatosApoderado();
+                        }
+                    });
+                });
             },
             entrevistaId: config.entrevistaId,
             anoLectivo: config.anoLectivo,
@@ -1526,6 +1581,7 @@
             apoderadoGradoEstudios: normalizarEstudios(config.apoderadoGradoEstudios),
             apoderadoDomicilio: config.apoderadoDomicilio,
             apoderadoParentesco: config.apoderadoParentesco,
+            apoderadoRol: '',
 
             respuestas: Object.assign({
                 num_hermanos: '',
@@ -1705,6 +1761,67 @@
                 if (this.estudianteSexo) {
                     this.setSexo(this.estudianteSexo, false);
                 }
+
+                // Detectar si el apoderado guardado corresponde al padre o a la madre
+                this.detectarApoderadoRolInicial();
+            },
+
+            detectarApoderadoRolInicial() {
+                const parentescoNorm = (this.apoderadoParentesco || '').trim().toUpperCase();
+                if (parentescoNorm === 'PADRE' || parentescoNorm === 'PAPÁ' || parentescoNorm === 'PAPA') {
+                    this.apoderadoRol = 'PADRE';
+                } else if (parentescoNorm === 'MADRE' || parentescoNorm === 'MAMÁ' || parentescoNorm === 'MAMA') {
+                    this.apoderadoRol = 'MADRE';
+                } else if ((!parentescoNorm || parentescoNorm === 'APODERADO') && (this.apoderadoDni || this.apoderadoNombres)) {
+                    const apoDni = (this.apoderadoDni || '').trim();
+                    const apoNom = (this.apoderadoNombres || '').trim().toUpperCase();
+                    if ((apoDni && apoDni === (this.padreDni || '').trim()) || (apoNom && apoNom === (this.padreNombres || '').trim().toUpperCase())) {
+                        this.apoderadoRol = 'PADRE';
+                    } else if ((apoDni && apoDni === (this.madreDni || '').trim()) || (apoNom && apoNom === (this.madreNombres || '').trim().toUpperCase())) {
+                        this.apoderadoRol = 'MADRE';
+                    } else {
+                        this.apoderadoRol = '';
+                    }
+                } else {
+                    this.apoderadoRol = '';
+                }
+            },
+
+            toggleApoderado(rol, checked) {
+                if (checked) {
+                    this.apoderadoRol = rol;
+                    this.sincronizarDatosApoderado();
+                } else if (this.apoderadoRol === rol) {
+                    this.apoderadoRol = '';
+                    this.apoderadoParentesco = '';
+                    this.apoderadoDni = '';
+                    this.apoderadoNombres = '';
+                    this.apoderadoTelefono = '';
+                    this.apoderadoOcupacion = '';
+                    this.apoderadoGradoEstudios = '';
+                    this.apoderadoDomicilio = '';
+                }
+                this.triggerAutosave();
+            },
+
+            sincronizarDatosApoderado() {
+                if (this.apoderadoRol === 'PADRE') {
+                    this.apoderadoParentesco = 'PADRE';
+                    this.apoderadoDni = this.padreDni || '';
+                    this.apoderadoNombres = this.padreNombres || '';
+                    this.apoderadoTelefono = this.padreTelefono || '';
+                    this.apoderadoOcupacion = this.padreOcupacion || '';
+                    this.apoderadoGradoEstudios = this.padreGradoEstudios || '';
+                    this.apoderadoDomicilio = this.padreDomicilio || '';
+                } else if (this.apoderadoRol === 'MADRE') {
+                    this.apoderadoParentesco = 'MADRE';
+                    this.apoderadoDni = this.madreDni || '';
+                    this.apoderadoNombres = this.madreNombres || '';
+                    this.apoderadoTelefono = this.madreTelefono || '';
+                    this.apoderadoOcupacion = this.madreOcupacion || '';
+                    this.apoderadoGradoEstudios = this.madreGradoEstudios || '';
+                    this.apoderadoDomicilio = this.madreDomicilio || '';
+                }
             },
 
             setAutorizaRegresaSolo(val) {
@@ -1874,6 +1991,10 @@
                     this.apoderadoDomicilio = est.apoderado.domicilio || this.apoderadoDomicilio;
                     this.apoderadoParentesco = est.apoderado.parentesco || this.apoderadoParentesco;
                 }
+                this.detectarApoderadoRolInicial();
+                if (this.apoderadoRol) {
+                    this.sincronizarDatosApoderado();
+                }
 
                 this.estudianteCargadoMensaje = `Estudiante cargado: ${est.nombre_completo} · Continuidad a ${this.gradoPostula} (${this.anoLectivo}). Datos familiares vinculados.`;
                 this.searchEstudianteResults = [];
@@ -2029,6 +2150,12 @@
                 // 2. Datos de Padres o Apoderado
                 if (!this.padreNombres && !this.madreNombres && !this.apoderadoNombres) {
                     faltantes.push('Datos de al menos un Padre, Madre o Apoderado');
+                } else if (!this.apoderadoNombres || !this.apoderadoNombres.trim()) {
+                    faltantes.push(
+                        this.apoderadoRol
+                            ? 'Datos del Apoderado (complete el nombre del progenitor marcado)'
+                            : 'Datos del Apoderado (marque Padre/Madre o ingrese sus datos manualmente)'
+                    );
                 }
 
                 // 3. Dinámica Familiar

@@ -1297,4 +1297,43 @@ class EntrevistasAdmisionTest extends TestCase
         $editResp->assertSee('autoriza_actividades', false);
         $editResp->assertSee("'M'", false);
     }
+
+    public function test_entrevista_en_linea_incluye_checks_apoderado_padre_madre_y_manual(): void
+    {
+        $createResp = $this->actingAs($this->adminUser)->get(route('admin.admision.create'));
+        $createResp->assertStatus(200);
+        $createResp->assertSee('Es el apoderado', false);
+        $createResp->assertSee('Es la apoderada', false);
+        $createResp->assertSee("toggleApoderado('PADRE'", false);
+        $createResp->assertSee("toggleApoderado('MADRE'", false);
+        $createResp->assertSee('sincronizarDatosApoderado', false);
+
+        // Guardar indicando madre como apoderada y verificar que conserva parentesco MADRE al editar
+        $saveResp = $this->actingAs($this->adminUser)->postJson(route('admin.admision.guardar-en-linea'), [
+            'estudiante_dni' => '74445556',
+            'estudiante_nombres' => 'Sofía',
+            'estudiante_apellido_paterno' => 'Rojas',
+            'estudiante_apellido_materno' => 'Vega',
+            'estudiante_sexo' => 'F',
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'ano_lectivo_postula' => 2027,
+            'madre_dni' => '41234567',
+            'madre_nombres' => 'María Vega',
+            'madre_telefono' => '987654321',
+            'apoderado_parentesco' => 'MADRE',
+            'apoderado_dni' => '41234567',
+            'apoderado_nombres' => 'María Vega',
+            'apoderado_telefono' => '987654321',
+        ]);
+        $saveResp->assertStatus(200);
+
+        $entrevista = EntrevistaAdmision::where('estudiante_dni', '74445556')->firstOrFail();
+        $this->assertEquals('MADRE', $entrevista->apoderado_parentesco);
+        $this->assertEquals('MARÍA VEGA', $entrevista->apoderado_nombres);
+
+        $editResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevista));
+        $editResp->assertStatus(200);
+        $editResp->assertSee("apoderadoParentesco: 'MADRE'", false);
+    }
 }
