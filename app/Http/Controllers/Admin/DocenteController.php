@@ -33,13 +33,14 @@ class DocenteController extends Controller
     {
         $query = Docente::with(['user', 'cursos']);
 
+        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('dni', 'ilike', "%{$search}%")
-                  ->orWhere('nombres', 'ilike', "%{$search}%")
-                  ->orWhere('apellido_paterno', 'ilike', "%{$search}%")
-                  ->orWhere('apellido_materno', 'ilike', "%{$search}%");
+            $query->where(function ($q) use ($search, $likeOp) {
+                $q->where('dni', $likeOp, "%{$search}%")
+                  ->orWhere('nombres', $likeOp, "%{$search}%")
+                  ->orWhere('apellido_paterno', $likeOp, "%{$search}%")
+                  ->orWhere('apellido_materno', $likeOp, "%{$search}%");
             });
         }
 

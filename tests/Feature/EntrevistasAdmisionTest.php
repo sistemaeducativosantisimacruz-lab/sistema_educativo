@@ -1360,4 +1360,33 @@ class EntrevistasAdmisionTest extends TestCase
         $resp->assertSee('76667778');
         $resp->assertSessionHas('filtro_ano_postula', '2027');
     }
+
+    public function test_admision_show_html_redirige_a_edicion_y_bimestres_update_acepta_put(): void
+    {
+        $entrevista = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76668889',
+            'estudiante_nombres' => 'Lucia',
+            'estudiante_apellido_paterno' => 'Vega',
+            'estudiante_sexo' => 'F',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        $showHtml = $this->actingAs($this->adminUser)->get(route('admin.admision.show', $entrevista));
+        $showHtml->assertRedirect(route('admin.admision.edit', $entrevista));
+
+        $bimestre = Bimestre::where('ano_lectivo_id', $this->anoLectivo->id)->firstOrFail();
+        $bimView = $this->actingAs($this->adminUser)->get(route('admin.bimestres.index'));
+        $bimView->assertStatus(200);
+        $bimView->assertSee("name=\"_method\" value=\"PUT\"", false);
+
+        $updBim = $this->actingAs($this->adminUser)->put(route('admin.bimestres.update', $bimestre), [
+            'fecha_inicio' => '2027-03-05',
+            'fecha_fin' => '2027-05-18',
+        ]);
+        $updBim->assertRedirect(route('admin.bimestres.index'));
+        $this->assertEquals('2027-03-05', $bimestre->fresh()->fecha_inicio->format('Y-m-d'));
+    }
 }

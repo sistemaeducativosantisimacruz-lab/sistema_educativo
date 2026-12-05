@@ -210,7 +210,7 @@ class AdmisionController extends Controller
             return response()->json($entrevista);
         }
 
-        return view('docente.admision.show', compact('entrevista'));
+        return redirect()->route('docente.admision.edit', $entrevista);
     }
 
     /**

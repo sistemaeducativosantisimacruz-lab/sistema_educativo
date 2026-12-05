@@ -236,7 +236,7 @@
                                 <div class="mt-4">
                                     <form :action="editRoute" method="POST" id="editarBimestreForm">
                                         @csrf
-                                        @method('PATCH')
+                                        @method('PUT')
                                         <div class="mb-4">
                                             <label for="edit_fecha_inicio" class="block text-sm font-bold text-gray-700">Fecha de Inicio *</label>
                                             <input type="date" name="fecha_inicio" id="edit_fecha_inicio" x-model="editFechaInicio" class="mt-1 block w-full border-gray-300 focus:border-yellow-500 focus:ring-yellow-500 rounded-md shadow-sm" required>

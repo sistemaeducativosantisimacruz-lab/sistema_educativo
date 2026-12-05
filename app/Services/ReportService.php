@@ -208,14 +208,15 @@ class ReportService
             });
         }
         
+        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
         if ($request->filled('search')) {
             $search = $request->search;
-            $estudiantesQuery->where(function($q) use ($search) {
-                $q->where('nombres', 'ilike', "%{$search}%")
-                  ->orWhere('apellido_paterno', 'ilike', "%{$search}%")
-                  ->orWhere('apellido_materno', 'ilike', "%{$search}%")
-                  ->orWhere('dni', 'ilike', "%{$search}%")
-                  ->orWhere('codigo_estudiante', 'ilike', "%{$search}%");
+            $estudiantesQuery->where(function($q) use ($search, $likeOp) {
+                $q->where('nombres', $likeOp, "%{$search}%")
+                  ->orWhere('apellido_paterno', $likeOp, "%{$search}%")
+                  ->orWhere('apellido_materno', $likeOp, "%{$search}%")
+                  ->orWhere('dni', $likeOp, "%{$search}%")
+                  ->orWhere('codigo_estudiante', $likeOp, "%{$search}%");
             });
         }
 

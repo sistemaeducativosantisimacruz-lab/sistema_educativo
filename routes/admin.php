@@ -33,15 +33,13 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
 
     // Docentes (Lectura)
     Route::get('docentes', [DocenteController::class, 'index'])->name('docentes.index');
-    Route::get('docentes/{docente}', [DocenteController::class, 'show'])->name('docentes.show');
+    Route::get('docentes/{docente}', [DocenteController::class, 'show'])->whereNumber('docente')->name('docentes.show');
 
     // Estudiantes (Lectura)
     Route::get('estudiantes', [EstudianteController::class, 'index'])->name('estudiantes.index');
-    Route::get('estudiantes/{estudiante}', [EstudianteController::class, 'show'])->name('estudiantes.show');
 
     // Bimestres (Lectura)
     Route::get('bimestres', [BimestreController::class, 'index'])->name('bimestres.index');
-    Route::get('bimestres/{bimestre}', [BimestreController::class, 'show'])->name('bimestres.show');
 
     // Años Lectivos (Lectura)
     Route::get('anos-lectivos', [AnoLectivoController::class, 'index'])->name('anos-lectivos.index');
@@ -81,7 +79,6 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         // Grados y Secciones (Escritura)
         Route::post('grado-secciones', [GradoSeccionController::class, 'store'])->name('grado-secciones.store');
         Route::get('grado-secciones/create', [GradoSeccionController::class, 'create'])->name('grado-secciones.create');
-        Route::get('grado-secciones/{gradoSeccion}/edit', [GradoSeccionController::class, 'edit'])->name('grado-secciones.edit');
         Route::put('grado-secciones/{gradoSeccion}', [GradoSeccionController::class, 'update'])->name('grado-secciones.update');
         Route::delete('grado-secciones/{gradoSeccion}', [GradoSeccionController::class, 'destroy'])->name('grado-secciones.destroy');
         Route::patch('grado-secciones/{gradoSeccion}/tutores', [GradoSeccionController::class, 'updateTutores'])->name('grado-secciones.tutores');
@@ -89,10 +86,8 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
 
         // Docentes (Escritura)
         Route::post('docentes', [DocenteController::class, 'store'])->name('docentes.store');
-        Route::get('docentes/create', [DocenteController::class, 'create'])->name('docentes.create');
-        Route::get('docentes/{docente}/edit', [DocenteController::class, 'edit'])->name('docentes.edit');
-        Route::put('docentes/{docente}', [DocenteController::class, 'update'])->name('docentes.update');
-        Route::delete('docentes/{docente}', [DocenteController::class, 'destroy'])->name('docentes.destroy');
+        Route::put('docentes/{docente}', [DocenteController::class, 'update'])->whereNumber('docente')->name('docentes.update');
+        Route::delete('docentes/{docente}', [DocenteController::class, 'destroy'])->whereNumber('docente')->name('docentes.destroy');
         Route::post('docentes/{docente}/asignar', [DocenteController::class, 'asignar'])->name('docentes.asignar');
         Route::post('docentes/{docente}/verificar-conflictos', [DocenteController::class, 'verificarConflictos'])->name('docentes.verificarConflictos');
         Route::delete('docentes/{docente}/desasignar/{asignacion}', [DocenteController::class, 'desasignar'])->name('docentes.desasignar');
@@ -116,17 +111,14 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
 
         // Estudiantes (Escritura)
         Route::post('estudiantes', [EstudianteController::class, 'store'])->name('estudiantes.store');
-        Route::get('estudiantes/create', [EstudianteController::class, 'create'])->name('estudiantes.create');
-        Route::get('estudiantes/{estudiante}/edit', [EstudianteController::class, 'edit'])->name('estudiantes.edit');
         Route::put('estudiantes/{estudiante}', [EstudianteController::class, 'update'])->name('estudiantes.update');
-        Route::delete('estudiantes/{estudiante}', [EstudianteController::class, 'destroy'])->name('estudiantes.destroy');
         Route::patch('estudiantes/{estudiante}/mover', [EstudianteController::class, 'mover'])->name('estudiantes.mover');
         Route::post('estudiantes/{estudiante}/retirar', [EstudianteController::class, 'retirar'])->name('estudiantes.retirar');
         Route::post('estudiantes/{estudiante}/reincorporar', [EstudianteController::class, 'reincorporar'])->name('estudiantes.reincorporar');
 
         // Bimestres (Escritura)
         Route::post('bimestres', [BimestreController::class, 'store'])->name('bimestres.store');
-        Route::put('bimestres/{bimestre}', [BimestreController::class, 'update'])->name('bimestres.update');
+        Route::match(['put', 'patch'], 'bimestres/{bimestre}', [BimestreController::class, 'update'])->name('bimestres.update');
         Route::get('bimestres/{bimestre}/confirmar-cierre', [BimestreController::class, 'confirmarCierre'])->name('bimestres.confirmar_cierre');
         Route::post('bimestres/{bimestre}/abrir', [BimestreController::class, 'abrir'])->name('bimestres.abrir');
         Route::post('bimestres/{bimestre}/cerrar', [BimestreController::class, 'cerrar'])->name('bimestres.cerrar');

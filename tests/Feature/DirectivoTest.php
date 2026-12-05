@@ -62,6 +62,22 @@ class DirectivoTest extends TestCase
             $table->string('tipo', 20)->nullable();
             $table->string('celular', 20)->nullable();
             $table->boolean('es_entrevistador')->default(false);
+            $table->boolean('activo')->default(true);
+            $table->timestamps();
+        });
+
+        Schema::create('personal_apoyo', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->nullable();
+            $table->string('dni', 8)->unique();
+            $table->string('nombres', 100);
+            $table->string('apellido_paterno', 100);
+            $table->string('apellido_materno', 100);
+            $table->string('cargo', 60);
+            $table->string('celular', 20)->nullable();
+            $table->string('email', 100)->nullable();
+            $table->string('direccion', 255)->nullable();
+            $table->boolean('activo')->default(true);
             $table->timestamps();
         });
 
@@ -102,6 +118,7 @@ class DirectivoTest extends TestCase
 
     protected function tearDown(): void
     {
+        Schema::dropIfExists('personal_apoyo');
         Schema::dropIfExists('docente_cursos');
         Schema::dropIfExists('grados');
         Schema::dropIfExists('cursos');
@@ -281,5 +298,30 @@ class DirectivoTest extends TestCase
         $response->assertSee('Director(a)');
         $response->assertSee('Equipo Directivo');
         $response->assertSee('Registrar Directivo');
+    }
+
+    public function test_no_permite_registrar_directivo_con_dni_de_otro_rol_ni_correo_duplicado(): void
+    {
+        $roleDocente = Role::create(['nombre' => 'docente', 'descripcion' => 'Docente']);
+        $docenteUser = User::create([
+            'name' => 'Docente Existente',
+            'dni' => '11223344',
+            'email' => 'docente.existe@santacruz.edu.pe',
+            'password' => bcrypt('11223344'),
+            'role_id' => $roleDocente->id,
+        ]);
+
+        // Intentar registrar un directivo con DNI del docente existente y correo del admin
+        $resp = $this->actingAs($this->adminUser)->post(route('admin.directivos.store'), [
+            'dni' => '11223344',
+            'nombres' => 'Intento',
+            'apellidos' => 'Conflicto',
+            'cargo' => Directivo::CARGO_SUBDIRECTOR_PRIMARIA,
+            'email' => $this->adminUser->email,
+        ]);
+
+        $resp->assertSessionHasErrors(['dni', 'email']);
+        $this->assertEquals($roleDocente->id, $docenteUser->fresh()->role_id);
+        $this->assertDatabaseMissing('directivos', ['dni' => '11223344']);
     }
 }

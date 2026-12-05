@@ -18,14 +18,33 @@ class DirectivoController extends Controller
      */
     public function store(Request $request)
     {
+        $dniInput = trim((string) $request->input('dni', ''));
+        $existingUser = $dniInput !== '' ? User::with('role')->where('dni', $dniInput)->first() : null;
+        $ignoreUserIdForEmail = ($existingUser && $existingUser->role?->nombre === 'directivo') ? $existingUser->id : null;
+
         $validated = $request->validate([
-            'dni' => ['required', 'string', 'digits:8', 'unique:directivos,dni'],
+            'dni' => [
+                'required',
+                'string',
+                'digits:8',
+                'unique:directivos,dni',
+                function ($attribute, $value, $fail) use ($existingUser) {
+                    if ($existingUser && $existingUser->role?->nombre !== 'directivo') {
+                        $fail('Este DNI ya pertenece a una cuenta activa con otro rol en el sistema.');
+                    }
+                },
+            ],
             'nombres' => ['required', 'string', 'max:100'],
             'apellidos' => ['required', 'string', 'max:100'],
             'cargo' => ['required', 'string', Rule::in(Directivo::CARGOS)],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:100'],
+            'email' => [
+                'nullable',
+                'email',
+                'max:100',
+                Rule::unique('users', 'email')->whereNull('deleted_at')->ignore($ignoreUserIdForEmail),
+            ],
         ], [
             'dni.required' => 'El DNI es obligatorio.',
             'dni.digits' => 'El DNI debe tener exactamente 8 dígitos numéricos.',
@@ -35,6 +54,7 @@ class DirectivoController extends Controller
             'cargo.required' => 'El cargo directivo es obligatorio.',
             'cargo.in' => 'El cargo seleccionado no es válido.',
             'email.email' => 'El formato del correo electrónico no es válido.',
+            'email.unique' => 'Ya existe otra cuenta en el sistema con este correo electrónico.',
         ]);
 
         DB::transaction(function () use ($validated) {
@@ -82,22 +102,34 @@ class DirectivoController extends Controller
     public function update(Request $request, Directivo $directivo)
     {
         $validated = $request->validate([
-            'dni' => ['required', 'string', 'digits:8', Rule::unique('directivos', 'dni')->ignore($directivo->id)],
+            'dni' => [
+                'required',
+                'string',
+                'digits:8',
+                Rule::unique('directivos', 'dni')->ignore($directivo->id),
+                Rule::unique('users', 'dni')->whereNull('deleted_at')->ignore($directivo->user_id),
+            ],
             'nombres' => ['required', 'string', 'max:100'],
             'apellidos' => ['required', 'string', 'max:100'],
             'cargo' => ['required', 'string', Rule::in(Directivo::CARGOS)],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:100'],
+            'email' => [
+                'nullable',
+                'email',
+                'max:100',
+                Rule::unique('users', 'email')->whereNull('deleted_at')->ignore($directivo->user_id),
+            ],
         ], [
             'dni.required' => 'El DNI es obligatorio.',
             'dni.digits' => 'El DNI debe tener exactamente 8 dígitos numéricos.',
-            'dni.unique' => 'Ya existe otro directivo con este DNI.',
+            'dni.unique' => 'Ya existe otro directivo o usuario en el sistema con este DNI.',
             'nombres.required' => 'Los nombres son obligatorios.',
             'apellidos.required' => 'Los apellidos son obligatorios.',
             'cargo.required' => 'El cargo directivo es obligatorio.',
             'cargo.in' => 'El cargo seleccionado no es válido.',
             'email.email' => 'El formato del correo electrónico no es válido.',
+            'email.unique' => 'Ya existe otra cuenta en el sistema con este correo electrónico.',
         ]);
 
         DB::transaction(function () use ($directivo, $validated) {
@@ -121,19 +153,39 @@ class DirectivoController extends Controller
      */
     public function reemplazar(Request $request, Directivo $directivo)
     {
+        $dniInput = trim((string) $request->input('dni', ''));
+        $existingUser = $dniInput !== '' ? User::with('role')->where('dni', $dniInput)->first() : null;
+        $ignoreUserIdForEmail = ($existingUser && $existingUser->role?->nombre === 'directivo') ? $existingUser->id : null;
+
         $validated = $request->validate([
-            'dni' => ['required', 'string', 'digits:8', Rule::unique('directivos', 'dni')->ignore($directivo->id)],
+            'dni' => [
+                'required',
+                'string',
+                'digits:8',
+                Rule::unique('directivos', 'dni')->ignore($directivo->id),
+                function ($attribute, $value, $fail) use ($existingUser) {
+                    if ($existingUser && $existingUser->role?->nombre !== 'directivo') {
+                        $fail('Este DNI ya pertenece a una cuenta activa con otro rol en el sistema.');
+                    }
+                },
+            ],
             'nombres' => ['required', 'string', 'max:100'],
             'apellidos' => ['required', 'string', 'max:100'],
             'telefono' => ['nullable', 'string', 'max:20'],
             'direccion' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:100'],
+            'email' => [
+                'nullable',
+                'email',
+                'max:100',
+                Rule::unique('users', 'email')->whereNull('deleted_at')->ignore($ignoreUserIdForEmail),
+            ],
         ], [
             'dni.required' => 'El DNI es obligatorio.',
             'dni.digits' => 'El DNI debe tener exactamente 8 dígitos numéricos.',
             'dni.unique' => 'Ya existe un directivo con este DNI.',
             'nombres.required' => 'Los nombres son obligatorios.',
             'apellidos.required' => 'Los apellidos son obligatorios.',
+            'email.unique' => 'Ya existe otra cuenta en el sistema con este correo electrónico.',
         ]);
 
         DB::transaction(function () use ($directivo, $validated) {
