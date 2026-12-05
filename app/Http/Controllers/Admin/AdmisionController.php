@@ -40,18 +40,6 @@ class AdmisionController extends Controller
         } elseif (session()->has('filtro_ano_postula')) {
             $val = session('filtro_ano_postula');
             $anoPostula = ($val === 'todos' || $val === '') ? null : (int) $val;
-
-            // Si el año en sesión tiene 0 entrevistas pero hay entrevistas registradas en otros años,
-            // auto-corregir para no presentar una vista vacía
-            if ($anoPostula !== null) {
-                $totalEnEseAno = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)->count();
-                if ($totalEnEseAno === 0 && count($anosEnEntrevistas) > 0) {
-                    $anoPostula = in_array($anoActual + 1, $anosEnEntrevistas)
-                        ? $anoActual + 1
-                        : (in_array($anoActual, $anosEnEntrevistas) ? $anoActual : reset($anosEnEntrevistas));
-                    session(['filtro_ano_postula' => (string) $anoPostula]);
-                }
-            }
         } else {
             // Priorizar el año que tenga entrevistas registradas si el año actual no tiene
             $tieneAnoSiguiente = in_array($anoActual + 1, $anosEnEntrevistas);
@@ -66,6 +54,18 @@ class AdmisionController extends Controller
                 $anoPostula = $anoActual;
             }
             session(['filtro_ano_postula' => (string) $anoPostula]);
+        }
+
+        // Si el año seleccionado (por URL o sesión) tiene 0 entrevistas pero hay entrevistas registradas en otros años,
+        // auto-corregir para no presentar una vista vacía
+        if ($anoPostula !== null) {
+            $totalEnEseAno = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)->count();
+            if ($totalEnEseAno === 0 && count($anosEnEntrevistas) > 0) {
+                $anoPostula = in_array($anoActual + 1, $anosEnEntrevistas)
+                    ? $anoActual + 1
+                    : (in_array($anoActual, $anosEnEntrevistas) ? $anoActual : reset($anosEnEntrevistas));
+                session(['filtro_ano_postula' => (string) $anoPostula]);
+            }
         }
 
         $query = EntrevistaAdmision::with([

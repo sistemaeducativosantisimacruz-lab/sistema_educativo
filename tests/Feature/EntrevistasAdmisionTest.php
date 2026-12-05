@@ -1336,4 +1336,28 @@ class EntrevistasAdmisionTest extends TestCase
         $editResp->assertStatus(200);
         $editResp->assertSee("apoderadoParentesco: 'MADRE'", false);
     }
+
+    public function test_index_admision_autocorrige_ano_query_string_sin_entrevistas(): void
+    {
+        $this->anoLectivo->update(['activo' => false]);
+        AnoLectivo::create(['anio' => 2026, 'activo' => true]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76667778',
+            'estudiante_nombres' => 'Mateo',
+            'estudiante_apellido_paterno' => 'Campos',
+            'estudiante_apellido_materno' => 'Ruiz',
+            'estudiante_sexo' => 'M',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        // Aunque el usuario recargue con ?ano_postula=2026 en la URL, debe auto-corregir a 2027 al no haber registros en 2026
+        $resp = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['ano_postula' => 2026]));
+        $resp->assertStatus(200);
+        $resp->assertSee('76667778');
+        $resp->assertSessionHas('filtro_ano_postula', '2027');
+    }
 }
