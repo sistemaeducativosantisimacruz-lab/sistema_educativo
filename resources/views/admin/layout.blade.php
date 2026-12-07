@@ -9,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
+        [x-cloak] { display: none !important; }
         body {font-family: 'Inter', system-ui, sans-serif;}
         .card {background: white; border-radius: 0.75rem; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 1.5rem;}
         .btn-primary {background: #6366F1; color: white; font-weight: 600; padding: 0.5rem 1rem; border-radius: 0.5rem; cursor: pointer;}

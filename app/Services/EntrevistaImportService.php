@@ -96,7 +96,7 @@ class EntrevistaImportService
             'grado', 'est_nombres', 'est_sexo', 'estudiante_sexo', 'sexo', 'est_fecha_nacimiento', 'est_dni',
             'padre_nombres', 'padre_dni', 'padre_grado_estudios', 'padre_ocupacion', 'padre_domicilio', 'padre_telefono',
             'madre_nombres', 'madre_dni', 'madre_grado_estudios', 'madre_ocupacion', 'madre_domicilio', 'madre_telefono',
-            'apoderado_nombres', 'apoderado_dni', 'apoderado_grado_estudios', 'apoderado_ocupacion', 'apoderado_domicilio', 'apoderado_telefono',
+            'apoderado_nombres', 'apoderado_parentesco', 'apoderado_dni', 'apoderado_grado_estudios', 'apoderado_ocupacion', 'apoderado_domicilio', 'apoderado_telefono',
             'conformidad', 'fecha_entrevista', '_es_secundaria'
         ];
         $cuestionario = array_diff_key($datos, array_flip($excluidos));
@@ -160,7 +160,7 @@ class EntrevistaImportService
                 'apoderado_ocupacion' => mb_strtoupper(trim((string)($datos['apoderado_ocupacion'] ?? ''))),
                 'apoderado_grado_estudios' => self::normalizarGradoEstudios($datos['apoderado_grado_estudios'] ?? ''),
                 'apoderado_domicilio' => trim((string)($datos['apoderado_domicilio'] ?? '')),
-                'apoderado_parentesco' => mb_strtoupper(trim((string)($datos['patria_potestad'] ?? 'APODERADO'))),
+                'apoderado_parentesco' => $this->resolverParentescoApoderado($datos),
 
                 'respuestas_cuestionario' => $cuestionario,
                 'docente_entrevistador_id' => $docenteId,
@@ -203,53 +203,54 @@ class EntrevistaImportService
         23 => 'madre_domicilio',
         24 => 'madre_telefono',
         25 => 'apoderado_nombres',
-        26 => 'apoderado_dni',
-        27 => 'apoderado_grado_estudios',
-        28 => 'apoderado_ocupacion',
-        29 => 'apoderado_domicilio',
-        30 => 'apoderado_telefono',
-        32 => 'num_hermanos',
-        33 => 'vive_con',
-        34 => 'hermanos_en_ie',
-        35 => 'hermanos_en_ie_cantidad',
-        36 => 'hermanos_en_ie_nombres',
-        37 => 'acuerdo_comunion',
-        39 => 'parroquia',
-        40 => 'comunidad_zonal',
-        41 => 'sacramento_bautizo',
-        42 => 'sacramento_eucaristia',
-        43 => 'eucaristia_importante',
-        44 => 'eucaristia_por_que',
-        45 => 'eucaristia_dia',
-        47 => 'padres_casados',
-        48 => 'estado_conyugal',
-        49 => 'enfermedad',
-        50 => 'conoce_diagnostico',
-        51 => 'diagnostico_cual',
-        53 => 'patria_potestad',
-        54 => 'persona_dispuesta',
-        57 => 'oblig_reuniones_aula',
-        58 => 'oblig_atencion_padres',
-        59 => 'oblig_escuela_padres',
-        60 => 'oblig_eucaristia',
-        61 => 'oblig_conservacion',
-        62 => 'oblig_multa_apafa',
-        64 => 'norma_horario',
-        65 => 'norma_corte_cabello',
-        66 => 'norma_cabello_trenzado',
-        67 => 'norma_uniforme',
-        68 => 'norma_asistencia',
-        70 => 'compromiso_pago',
-        72 => 'autoriza_comunicacion',
-        73 => 'autoriza_fotos_videos',
-        74 => 'autoriza_actividades',
-        75 => 'autoriza_atencion_medica',
-        76 => 'autoriza_regresa_solo',
-        77 => 'recoge_nombre',
-        78 => 'recoge_dni',
-        79 => 'acuerdo_integracion_aulas',
-        81 => 'conformidad',
-        82 => 'fecha_entrevista',
+        26 => 'apoderado_parentesco',
+        27 => 'apoderado_dni',
+        28 => 'apoderado_grado_estudios',
+        29 => 'apoderado_ocupacion',
+        30 => 'apoderado_domicilio',
+        31 => 'apoderado_telefono',
+        33 => 'num_hermanos',
+        34 => 'vive_con',
+        35 => 'hermanos_en_ie',
+        36 => 'hermanos_en_ie_cantidad',
+        37 => 'hermanos_en_ie_nombres',
+        38 => 'acuerdo_comunion',
+        40 => 'parroquia',
+        41 => 'comunidad_zonal',
+        42 => 'sacramento_bautizo',
+        43 => 'sacramento_eucaristia',
+        44 => 'eucaristia_importante',
+        45 => 'eucaristia_por_que',
+        46 => 'eucaristia_dia',
+        48 => 'padres_casados',
+        49 => 'estado_conyugal',
+        50 => 'enfermedad',
+        51 => 'conoce_diagnostico',
+        52 => 'diagnostico_cual',
+        54 => 'patria_potestad',
+        55 => 'persona_dispuesta',
+        58 => 'oblig_reuniones_aula',
+        59 => 'oblig_atencion_padres',
+        60 => 'oblig_escuela_padres',
+        61 => 'oblig_eucaristia',
+        62 => 'oblig_conservacion',
+        63 => 'oblig_multa_apafa',
+        65 => 'norma_horario',
+        66 => 'norma_corte_cabello',
+        67 => 'norma_cabello_trenzado',
+        68 => 'norma_uniforme',
+        69 => 'norma_asistencia',
+        71 => 'compromiso_pago',
+        73 => 'autoriza_comunicacion',
+        74 => 'autoriza_fotos_videos',
+        75 => 'autoriza_actividades',
+        76 => 'autoriza_atencion_medica',
+        77 => 'autoriza_regresa_solo',
+        78 => 'recoge_nombre',
+        79 => 'recoge_dni',
+        80 => 'acuerdo_integracion_aulas',
+        82 => 'conformidad',
+        83 => 'fecha_entrevista',
     ];
 
     /**
@@ -274,55 +275,71 @@ class EntrevistaImportService
         23 => 'madre_domicilio',
         24 => 'madre_telefono',
         25 => 'apoderado_nombres',
-        26 => 'apoderado_dni',
-        27 => 'apoderado_grado_estudios',
-        28 => 'apoderado_ocupacion',
-        29 => 'apoderado_domicilio',
-        30 => 'apoderado_telefono',
-        32 => 'num_hermanos',
-        33 => 'vive_con',
-        34 => 'hermanos_en_ie',
-        35 => 'hermanos_en_ie_cantidad',
-        36 => 'hermanos_en_ie_nombres',
-        37 => 'acuerdo_comunion',
-        39 => 'parroquia',
-        40 => 'comunidad_zonal',
-        41 => 'sacramento_bautizo',
-        42 => 'sacramento_eucaristia',
-        43 => 'sacramento_confirmacion',
-        44 => 'eucaristia_importante',
-        45 => 'eucaristia_por_que',
-        46 => 'eucaristia_dia',
-        48 => 'padres_casados',
-        49 => 'estado_conyugal',
-        50 => 'enfermedad',
-        51 => 'conoce_diagnostico',
-        52 => 'diagnostico_cual',
-        54 => 'patria_potestad',
-        55 => 'persona_dispuesta',
-        58 => 'oblig_reuniones_aula',
-        59 => 'oblig_atencion_padres',
-        60 => 'oblig_escuela_padres',
-        61 => 'oblig_conservacion',
-        62 => 'oblig_actividades_ie',
-        63 => 'oblig_multa_apafa',
-        65 => 'norma_horario',
-        66 => 'norma_corte_cabello',
-        67 => 'norma_cabello_trenzado',
-        68 => 'norma_uniforme',
-        69 => 'norma_asistencia',
-        71 => 'compromiso_pago',
-        73 => 'autoriza_comunicacion',
-        74 => 'autoriza_fotos_videos',
-        75 => 'autoriza_actividades',
-        76 => 'autoriza_atencion_medica',
-        77 => 'autoriza_regresa_solo',
-        78 => 'recoge_nombre',
-        79 => 'recoge_dni',
-        80 => 'acuerdo_integracion_aulas',
-        82 => 'conformidad',
-        83 => 'fecha_entrevista',
+        26 => 'apoderado_parentesco',
+        27 => 'apoderado_dni',
+        28 => 'apoderado_grado_estudios',
+        29 => 'apoderado_ocupacion',
+        30 => 'apoderado_domicilio',
+        31 => 'apoderado_telefono',
+        33 => 'num_hermanos',
+        34 => 'vive_con',
+        35 => 'hermanos_en_ie',
+        36 => 'hermanos_en_ie_cantidad',
+        37 => 'hermanos_en_ie_nombres',
+        38 => 'acuerdo_comunion',
+        40 => 'parroquia',
+        41 => 'comunidad_zonal',
+        42 => 'sacramento_bautizo',
+        43 => 'sacramento_eucaristia',
+        44 => 'sacramento_confirmacion',
+        45 => 'eucaristia_importante',
+        46 => 'eucaristia_por_que',
+        47 => 'eucaristia_dia',
+        49 => 'padres_casados',
+        50 => 'estado_conyugal',
+        51 => 'enfermedad',
+        52 => 'conoce_diagnostico',
+        53 => 'diagnostico_cual',
+        55 => 'patria_potestad',
+        56 => 'persona_dispuesta',
+        59 => 'oblig_reuniones_aula',
+        60 => 'oblig_atencion_padres',
+        61 => 'oblig_escuela_padres',
+        62 => 'oblig_conservacion',
+        63 => 'oblig_actividades_ie',
+        64 => 'oblig_multa_apafa',
+        66 => 'norma_horario',
+        67 => 'norma_corte_cabello',
+        68 => 'norma_cabello_trenzado',
+        69 => 'norma_uniforme',
+        70 => 'norma_asistencia',
+        72 => 'compromiso_pago',
+        74 => 'autoriza_comunicacion',
+        75 => 'autoriza_fotos_videos',
+        76 => 'autoriza_actividades',
+        77 => 'autoriza_atencion_medica',
+        78 => 'autoriza_regresa_solo',
+        79 => 'recoge_nombre',
+        80 => 'recoge_dni',
+        81 => 'acuerdo_integracion_aulas',
+        83 => 'conformidad',
+        84 => 'fecha_entrevista',
     ];
+
+    protected function resolverParentescoApoderado(array $datos): string
+    {
+        $parentescoRaw = trim((string) ($datos['apoderado_parentesco'] ?? ''));
+        if ($parentescoRaw !== '' && mb_strtolower($parentescoRaw, 'UTF-8') !== 'no aplica') {
+            return mb_strtoupper($parentescoRaw, 'UTF-8');
+        }
+
+        if (!empty($datos['apoderado_nombres'])) {
+            $patria = trim((string) ($datos['patria_potestad'] ?? ''));
+            return $patria !== '' ? mb_strtoupper($patria, 'UTF-8') : 'APODERADO';
+        }
+
+        return '';
+    }
 
     /**
      * Extrae el diccionario [codigo => respuesta] del libro de Excel.
@@ -384,6 +401,9 @@ class EntrevistaImportService
                             if (empty($diccionario['est_sexo']) && stripos((string)$sheetFicha->getCell('B10')->getValue(), 'sexo') !== false) {
                                 $diccionario['est_sexo'] = trim((string)$sheetFicha->getCell('C10')->getValue());
                             }
+                            if (empty($diccionario['apoderado_parentesco']) && stripos((string)$sheetFicha->getCell('B26')->getValue(), 'parentesco') !== false) {
+                                $diccionario['apoderado_parentesco'] = trim((string)$sheetFicha->getCell('C26')->getValue());
+                            }
                         }
 
                         return $diccionario;
@@ -401,18 +421,25 @@ class EntrevistaImportService
 
             $mapaBase = $esSecundaria ? self::$mapaFilasFichaSecundaria : self::$mapaFilasFichaPrimaria;
             $tieneFilaSexo = stripos((string)$sheetFicha->getCell('B10')->getValue(), 'sexo') !== false;
+            $filaParentescoCheck = $tieneFilaSexo ? 26 : 25;
+            $tieneFilaParentesco = stripos((string)$sheetFicha->getCell("B{$filaParentescoCheck}")->getValue(), 'parentesco') !== false;
 
-            if ($tieneFilaSexo) {
-                $mapaFilas = $mapaBase;
-            } else {
-                // Compatibilidad retroactiva con plantillas antiguas sin fila 10 de Sexo
-                $mapaFilas = [];
-                foreach ($mapaBase as $fila => $codigo) {
-                    if ($fila === 10) {
-                        continue;
-                    }
-                    $mapaFilas[$fila > 10 ? $fila - 1 : $fila] = $codigo;
+            $mapaFilas = [];
+            foreach ($mapaBase as $fila => $codigo) {
+                if (!$tieneFilaSexo && $fila === 10) {
+                    continue;
                 }
+                if (!$tieneFilaParentesco && $fila === 26) {
+                    continue;
+                }
+                $filaReal = $fila;
+                if (!$tieneFilaParentesco && $fila > 26) {
+                    $filaReal--;
+                }
+                if (!$tieneFilaSexo && $fila > 10) {
+                    $filaReal--;
+                }
+                $mapaFilas[$filaReal] = $codigo;
             }
 
             foreach ($mapaFilas as $fila => $codigo) {
@@ -1158,6 +1185,7 @@ class EntrevistaImportService
             ['11', 'Domicilio de la Madre', '', 'Falta', 'Ej.: Av. Grau 123, Chulucanas', 'madre_domicilio'],
             ['12', 'Teléfono de la Madre', '', 'Falta', 'Solo números, 6 a 9 dígitos. Ej.: 987654321', 'madre_telefono'],
             ['13', 'Nombre y apellidos del Apoderado (si corresponde)', '', '', 'Ej.: Rosa Díaz Vega', 'apoderado_nombres'],
+            ['13.1', 'Parentesco del Apoderado con el estudiante (si corresponde)', '', '', 'Padre, Madre, Tía, Abuela, etc.', 'apoderado_parentesco'],
             ['14', 'DNI del Apoderado', '', '', '8 dígitos. Ej.: 71234567', 'apoderado_dni'],
             ['14.1', 'Grado de estudio del Apoderado', '', '', 'Elegir de la lista', 'apoderado_grado_estudios'],
             ['15', 'Ocupación del Apoderado', '', '', 'Ej.: Docente', 'apoderado_ocupacion'],

@@ -574,10 +574,13 @@ class EntrevistasAdmisionTest extends TestCase
         $sheet->setCellValue('C18', '976543210');
         $sheet->setCellValue('C19', 'LUCIA CASTILLO');
         $sheet->setCellValue('C20', '42345679');
-        $sheet->setCellValue('C43', 'Sí'); // sacramento_confirmacion (exclusivo de secundaria)
-        $sheet->setCellValue('C71', 'Sí'); // compromiso pago S/ 50.00
-        $sheet->setCellValue('C82', 'CONFORME');
-        $sheet->setCellValue('C83', '2026-11-20');
+        $sheet->setCellValue('C25', 'ROSA DIAZ');
+        $sheet->setCellValue('C26', 'Tía');
+        $sheet->setCellValue('C27', '45556677');
+        $sheet->setCellValue('C44', 'Sí'); // sacramento_confirmacion (exclusivo de secundaria)
+        $sheet->setCellValue('C72', 'Sí'); // compromiso pago S/ 50.00
+        $sheet->setCellValue('C83', 'CONFORME');
+        $sheet->setCellValue('C84', '2026-11-20');
 
         $tempFile = tempnam(sys_get_temp_dir(), 'test_sec_') . '.xlsx';
         $writer = \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($spreadsheet, 'Xlsx');
@@ -600,6 +603,7 @@ class EntrevistasAdmisionTest extends TestCase
         $entrevista = EntrevistaAdmision::findOrFail($resultado['id']);
         $this->assertEquals('secundaria', $entrevista->nivel);
         $this->assertEquals('M', $entrevista->estudiante_sexo);
+        $this->assertEquals('TÍA', $entrevista->apoderado_parentesco);
         $this->assertStringContainsString('Secundaria', $entrevista->grado_postula);
         $this->assertArrayHasKey('sacramento_confirmacion', $entrevista->respuestas_cuestionario);
         $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['sacramento_confirmacion']);
@@ -1210,6 +1214,7 @@ class EntrevistasAdmisionTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee("window.dispatchEvent(new CustomEvent('abrir-consolidado-modal'))", false);
         $response->assertSee('showConsolidadoModal', false);
+        $response->assertSee('[x-cloak]', false);
     }
 
     public function test_importacion_ficha_primaria_con_sexo_y_edicion_en_linea_compatible(): void
@@ -1231,11 +1236,14 @@ class EntrevistasAdmisionTest extends TestCase
         $sheet->setCellValue('C14', '41112222');
         $sheet->setCellValue('C19', 'MARIA PEREZ');
         $sheet->setCellValue('C20', '41113333');
-        $sheet->setCellValue('C60', 'Sí'); // oblig_eucaristia (primaria)
-        $sheet->setCellValue('C70', 'Sí'); // compromiso_pago S/ 40.00
-        $sheet->setCellValue('C74', 'Sí'); // autoriza_actividades
-        $sheet->setCellValue('C81', 'CONFORME');
-        $sheet->setCellValue('C82', '2026-11-22');
+        $sheet->setCellValue('C25', 'ELENA GOMEZ');
+        $sheet->setCellValue('C26', 'Abuela');
+        $sheet->setCellValue('C27', '41114444');
+        $sheet->setCellValue('C61', 'Sí'); // oblig_eucaristia (primaria)
+        $sheet->setCellValue('C71', 'Sí'); // compromiso_pago S/ 40.00
+        $sheet->setCellValue('C75', 'Sí'); // autoriza_actividades
+        $sheet->setCellValue('C82', 'CONFORME');
+        $sheet->setCellValue('C83', '2026-11-22');
 
         $tempFile = sys_get_temp_dir() . '/test_primaria_sexo_' . uniqid() . '.xlsx';
         \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($spreadsheet, 'Xlsx')->save($tempFile);
@@ -1254,6 +1262,7 @@ class EntrevistasAdmisionTest extends TestCase
         $entrevista = EntrevistaAdmision::findOrFail($resultado['id']);
         $this->assertEquals('primaria', $entrevista->nivel);
         $this->assertEquals('F', $entrevista->estudiante_sexo);
+        $this->assertEquals('ABUELA', $entrevista->apoderado_parentesco);
         $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['oblig_eucaristia'] ?? null);
         $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['compromiso_pago'] ?? null);
         $this->assertEquals('Sí', $entrevista->respuestas_cuestionario['autoriza_actividades'] ?? null);
@@ -1264,6 +1273,7 @@ class EntrevistasAdmisionTest extends TestCase
         $editResp->assertSee('oblig_eucaristia', false);
         $editResp->assertSee('autoriza_actividades', false);
         $editResp->assertSee("'F'", false);
+        $editResp->assertSee("apoderadoParentesco: 'ABUELA'", false);
 
         if (file_exists($tempFile)) {
             @unlink($tempFile);

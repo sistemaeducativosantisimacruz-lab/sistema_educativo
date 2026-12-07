@@ -1768,16 +1768,19 @@
 
             detectarApoderadoRolInicial() {
                 const parentescoNorm = (this.apoderadoParentesco || '').trim().toUpperCase();
+                const apoDni = (this.apoderadoDni || '').trim();
+                const apoNom = (this.apoderadoNombres || '').trim().toUpperCase();
+                const padreNom = (this.padreNombres || '').trim().toUpperCase();
+                const madreNom = (this.madreNombres || '').trim().toUpperCase();
+
                 if (parentescoNorm === 'PADRE' || parentescoNorm === 'PAPÁ' || parentescoNorm === 'PAPA') {
-                    this.apoderadoRol = 'PADRE';
+                    this.apoderadoRol = (!apoNom || !padreNom || apoNom === padreNom) ? 'PADRE' : '';
                 } else if (parentescoNorm === 'MADRE' || parentescoNorm === 'MAMÁ' || parentescoNorm === 'MAMA') {
-                    this.apoderadoRol = 'MADRE';
-                } else if ((!parentescoNorm || parentescoNorm === 'APODERADO') && (this.apoderadoDni || this.apoderadoNombres)) {
-                    const apoDni = (this.apoderadoDni || '').trim();
-                    const apoNom = (this.apoderadoNombres || '').trim().toUpperCase();
-                    if ((apoDni && apoDni === (this.padreDni || '').trim()) || (apoNom && apoNom === (this.padreNombres || '').trim().toUpperCase())) {
+                    this.apoderadoRol = (!apoNom || !madreNom || apoNom === madreNom) ? 'MADRE' : '';
+                } else if ((!parentescoNorm || parentescoNorm === 'APODERADO') && (apoDni || apoNom)) {
+                    if ((apoDni && apoDni === (this.padreDni || '').trim()) || (apoNom && apoNom === padreNom)) {
                         this.apoderadoRol = 'PADRE';
-                    } else if ((apoDni && apoDni === (this.madreDni || '').trim()) || (apoNom && apoNom === (this.madreNombres || '').trim().toUpperCase())) {
+                    } else if ((apoDni && apoDni === (this.madreDni || '').trim()) || (apoNom && apoNom === madreNom)) {
                         this.apoderadoRol = 'MADRE';
                     } else {
                         this.apoderadoRol = '';
