@@ -1389,4 +1389,65 @@ class EntrevistasAdmisionTest extends TestCase
         $updBim->assertRedirect(route('admin.bimestres.index'));
         $this->assertEquals('2027-03-05', $bimestre->fresh()->fecha_inicio->format('Y-m-d'));
     }
+
+    public function test_busqueda_hermanos_y_estudiantes_sin_tildes_y_en_cualquier_orden(): void
+    {
+        $est = Estudiante::create([
+            'dni' => '74125896',
+            'codigo_estudiante' => '20267412',
+            'nombres' => 'LUCÍA VALERIA',
+            'apellido_paterno' => 'NÚÑEZ',
+            'apellido_materno' => 'CÓRDOVA',
+            'fecha_nacimiento' => '2016-05-10',
+            'sexo' => 'F',
+            'nivel' => 'primaria',
+            'estado' => 'matriculado',
+        ]);
+
+        Matricula::create([
+            'estudiante_id' => $est->id,
+            'grado_seccion_id' => $this->gradoSeccion->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+
+        // 1. Búsqueda de hermanos / estudiantes en Admisión
+        foreach (['Nuñez', 'Lucia Nuñez', 'Nuñez Cordova Lucia', 'Núñez, Lucía', '74125896'] as $termino) {
+            $resp = $this->actingAs($this->adminUser)->getJson(route('admin.admision.buscar-estudiantes', ['q' => $termino]));
+            $resp->assertStatus(200);
+            $resp->assertJsonFragment(['dni' => '74125896']);
+        }
+
+        // 2. Filtro de búsqueda en Gestión Escolar -> Estudiantes
+        foreach (['Nuñez', 'Lucia Nuñez', 'Nuñez Cordova Lucia', '74125896'] as $termino) {
+            $respEst = $this->actingAs($this->adminUser)->get(route('admin.estudiantes.index', ['search' => $termino]));
+            $respEst->assertStatus(200);
+            $respEst->assertSee('74125896');
+        }
+    }
+
+    public function test_filtro_entrevistas_ignora_tildes_y_permite_nombres_o_apellidos_en_cualquier_orden(): void
+    {
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79112233',
+            'estudiante_nombres' => 'CARMENCITA SOFÍA',
+            'estudiante_apellido_paterno' => 'NÚÑEZ',
+            'estudiante_apellido_materno' => 'OLAZÁBAL',
+            'estudiante_sexo' => 'F',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        foreach (['NUÑEZ', 'Carmencita Nuñez', 'Nuñez Olazabal Carmencita', '79112233'] as $termino) {
+            $respAdmin = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['search' => $termino]));
+            $respAdmin->assertStatus(200);
+            $respAdmin->assertSee('79112233');
+
+            $respDoc = $this->actingAs($this->docenteUser1)->get(route('docente.admision.index', ['search' => $termino]));
+            $respDoc->assertStatus(200);
+            $respDoc->assertSee('79112233');
+        }
+    }
 }

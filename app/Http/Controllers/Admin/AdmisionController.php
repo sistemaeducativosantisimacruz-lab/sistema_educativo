@@ -80,17 +80,16 @@ class AdmisionController extends Controller
             $query->where('ano_lectivo_postula', $anoPostula);
         }
 
-        // Filtro por búsqueda de texto (DNI, nombres, apellidos, padres)
+        // Filtro por búsqueda de texto (DNI, nombres y apellidos en cualquier orden, sin tildes, o padres)
         if ($search = trim($request->get('search', ''))) {
-            $likeOp = \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $query->where(function ($q) use ($search, $likeOp) {
-                $q->where('estudiante_dni', 'like', "%{$search}%")
-                  ->orWhere('estudiante_nombres', $likeOp, "%{$search}%")
-                  ->orWhere('estudiante_apellido_paterno', $likeOp, "%{$search}%")
-                  ->orWhere('estudiante_apellido_materno', $likeOp, "%{$search}%")
-                  ->orWhere('padre_nombres', $likeOp, "%{$search}%")
-                  ->orWhere('madre_nombres', $likeOp, "%{$search}%");
-            });
+            \App\Support\SearchHelper::applyTokenSearch($query, $search, [
+                'estudiante_dni',
+                'estudiante_nombres',
+                'estudiante_apellido_paterno',
+                'estudiante_apellido_materno',
+                'padre_nombres',
+                'madre_nombres',
+            ]);
         }
 
         // Filtro por nivel

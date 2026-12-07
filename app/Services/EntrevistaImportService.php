@@ -726,23 +726,27 @@ class EntrevistaImportService
     public function buscarEstudiantes(string $query): array
     {
         $query = trim($query);
-        if (strlen($query) < 2) {
+        if (mb_strlen($query) < 2) {
             return [];
         }
-
-        $likeOp = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
 
         $estudiantes = Estudiante::with([
             'familiares',
             'matriculas' => fn ($q) => $q->orderByDesc('id')->with('gradoSeccion.grado', 'gradoSeccion.seccion', 'anoLectivo'),
         ])
-        ->where(function ($q) use ($query, $likeOp) {
-            $q->where('dni', 'like', "%{$query}%")
-              ->orWhere('nombres', $likeOp, "%{$query}%")
-              ->orWhere('apellido_paterno', $likeOp, "%{$query}%")
-              ->orWhere('apellido_materno', $likeOp, "%{$query}%");
+        ->where(function ($q) use ($query) {
+            \App\Support\SearchHelper::applyTokenSearch($q, $query, [
+                'dni',
+                'codigo_estudiante',
+                'nombres',
+                'apellido_paterno',
+                'apellido_materno',
+            ]);
         })
-        ->limit(10)
+        ->orderBy('apellido_paterno')
+        ->orderBy('apellido_materno')
+        ->orderBy('nombres')
+        ->limit(20)
         ->get();
 
         $anoActivo = AnoLectivo::where('activo', true)->first();

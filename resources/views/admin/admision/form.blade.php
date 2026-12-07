@@ -238,7 +238,7 @@
 
                     <div class="relative" @click.away="searchEstudianteResults = []">
                         <input type="text" x-model="searchEstudianteQuery" @input.debounce.300ms="buscarEstudianteExistente()"
-                               placeholder="Buscar por DNI o Apellidos del estudiante registrado..."
+                               placeholder="Buscar por nombres y apellidos, apellidos y nombres o DNI..."
                                class="w-full text-xs rounded-xl border-gray-400 focus:border-black focus:ring-black bg-white py-2.5 px-3 shadow-sm font-semibold text-black">
                         
                         <!-- LISTA DE RESULTADOS DE BÚSQUEDA -->
@@ -672,7 +672,7 @@
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                                 <div class="relative flex-1" @click.away="searchHermanoResults = []">
                                     <input type="text" x-model="searchHermanoQuery" @input.debounce.300ms="buscarHermano()"
-                                           placeholder="Buscar hermano(a) por DNI o Nombres..."
+                                           placeholder="Buscar hermano(a) por nombres y apellidos, apellidos y nombres o DNI..."
                                            class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black bg-white py-2 px-3 font-semibold text-black">
 
                                     <div x-show="searchHermanoResults.length > 0" x-cloak

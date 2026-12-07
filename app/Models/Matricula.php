@@ -67,18 +67,14 @@ class Matricula extends Model
                 $q->where('grado_id', $grado);
             });
         })->when($filters['search'] ?? null, function ($query, $search) {
-            $cleanSearch = str_replace(',', ' ', $search);
-            $words = array_filter(explode(' ', $cleanSearch));
-
-            $query->whereHas('estudiante', function ($q) use ($words) {
-                foreach ($words as $word) {
-                    $q->where(function ($sub) use ($word) {
-                        $sub->where('nombres', 'ilike', "%{$word}%")
-                            ->orWhere('apellido_paterno', 'ilike', "%{$word}%")
-                            ->orWhere('apellido_materno', 'ilike', "%{$word}%")
-                            ->orWhere('dni', 'ilike', "%{$word}%");
-                    });
-                }
+            $query->whereHas('estudiante', function ($q) use ($search) {
+                \App\Support\SearchHelper::applyTokenSearch($q, (string) $search, [
+                    'dni',
+                    'codigo_estudiante',
+                    'nombres',
+                    'apellido_paterno',
+                    'apellido_materno',
+                ]);
             });
         });
     }

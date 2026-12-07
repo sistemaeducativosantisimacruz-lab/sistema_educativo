@@ -124,7 +124,7 @@
                             <div>
                                 <label for="search" class="block text-xs font-bold text-gray-600 uppercase mb-1">Nombre o DNI</label>
                                 <input type="text" name="search" id="search" value="{{ request('search') }}"
-                                    placeholder="Buscar estudiante..."
+                                    placeholder="Nombres y apellidos, apellidos y nombres o DNI..."
                                     class="block w-full rounded-md border-gray-300 shadow-sm text-sm focus:ring-yellow-500 focus:border-yellow-500">
                             </div>
                             <!-- Filtro por nivel educativo -->
