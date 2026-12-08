@@ -775,6 +775,184 @@ class EntrevistaImportService
     }
 
     /**
+     * Normaliza un nombre de grado (ej. "1° Primaria", "1ro Primaria") a "<numero>|<nivel>".
+     */
+    private function normalizarGradoKey(?string $nombre, ?string $nivelFallback = null): ?string
+    {
+        $nombre = trim((string) $nombre);
+        if ($nombre === '' || !preg_match('/(\d+)/', $nombre, $matches)) {
+            return null;
+        }
+
+        $lower = mb_strtolower($nombre);
+        if (str_contains($lower, 'secundaria')) {
+            $nivel = 'secundaria';
+        } elseif (str_contains($lower, 'primaria')) {
+            $nivel = 'primaria';
+        } else {
+            $nivel = strtolower(trim((string) $nivelFallback));
+        }
+
+        return $nivel !== '' ? "{$matches[1]}|{$nivel}" : null;
+    }
+
+    /**
+     * Resuelve en lote el pase automático de grado conservando la misma sección
+     * para entrevistas de continuidad (ej. 1° Primaria B -> 2° Primaria B).
+     *
+     * @return array<int, array<string, mixed>> Indexado por ID de entrevista.
+     */
+    public function resolverContinuidadEntrevistas(iterable $entrevistas): array
+    {
+        $coleccion = collect($entrevistas);
+        if ($coleccion->isEmpty()) {
+            return [];
+        }
+
+        $estIds = $coleccion->pluck('estudiante_id')->filter()->unique()->values();
+        $dnis = $coleccion->pluck('estudiante_dni')->map(fn ($d) => trim((string) $d))->filter()->unique()->values();
+        $anosPostula = $coleccion->pluck('ano_lectivo_postula')->filter()->map(fn ($a) => (int) $a)->unique()->values();
+
+        $estudiantes = Estudiante::with([
+            'matriculas' => fn ($q) => $q->orderByDesc('id')->with('gradoSeccion.grado', 'gradoSeccion.seccion', 'anoLectivo'),
+        ])
+            ->where(function ($q) use ($estIds, $dnis) {
+                if ($estIds->isNotEmpty()) {
+                    $q->whereIn('id', $estIds);
+                }
+                if ($dnis->isNotEmpty()) {
+                    $estIds->isNotEmpty() ? $q->orWhereIn('dni', $dnis) : $q->whereIn('dni', $dnis);
+                }
+            })
+            ->get();
+
+        if ($estudiantes->isEmpty()) {
+            return [];
+        }
+
+        $estudiantesPorId = $estudiantes->keyBy('id');
+        $estudiantesPorDni = $estudiantes->keyBy(fn ($e) => trim((string) $e->dni));
+
+        $grados = Grado::orderBy('orden')->get();
+        $gradosPorKey = [];
+        foreach ($grados as $g) {
+            if ($key = $this->normalizarGradoKey($g->nombre, $g->nivel)) {
+                $gradosPorKey[$key] = $g;
+            }
+        }
+
+        $anosPorAnio = AnoLectivo::whereIn('anio', $anosPostula)->get()->keyBy('anio');
+        $anoIds = $anosPorAnio->pluck('id');
+        $seccionesIndex = GradoSeccion::whereIn('ano_lectivo_id', $anoIds)
+            ->where('activo', true)
+            ->get()
+            ->keyBy(fn ($gs) => "{$gs->ano_lectivo_id}|{$gs->grado_id}|{$gs->seccion_id}");
+
+        $resultado = [];
+        foreach ($coleccion as $entrevista) {
+            $estudiante = ($entrevista->estudiante_id ? ($estudiantesPorId[$entrevista->estudiante_id] ?? null) : null)
+                ?? $estudiantesPorDni[trim((string) $entrevista->estudiante_dni)] ?? null;
+
+            if (!$estudiante) {
+                continue;
+            }
+
+            $anoTargetNum = (int) $entrevista->ano_lectivo_postula;
+            $ultimaMatricula = $estudiante->matriculas->first(function ($m) use ($anoTargetNum) {
+                return $m->gradoSeccion && $m->anoLectivo && (int) $m->anoLectivo->anio < $anoTargetNum;
+            });
+
+            if (!$ultimaMatricula) {
+                continue;
+            }
+
+            $gradoAnterior = $ultimaMatricula->gradoSeccion->grado;
+            $seccionAnterior = $ultimaMatricula->gradoSeccion->seccion;
+            if (!$gradoAnterior || !$seccionAnterior) {
+                continue;
+            }
+
+            $gradoKey = $this->normalizarGradoKey($entrevista->grado_postula, $entrevista->nivel);
+            $gradoDestino = $gradoKey ? ($gradosPorKey[$gradoKey] ?? null) : null;
+            if (!$gradoDestino) {
+                $gradoDestino = $grados->first(fn ($g) => $g->orden > $gradoAnterior->orden) ?? $gradoAnterior;
+            }
+
+            $anoDestino = $anosPorAnio[$anoTargetNum] ?? null;
+            $gsDestino = ($anoDestino && $gradoDestino)
+                ? ($seccionesIndex["{$anoDestino->id}|{$gradoDestino->id}|{$seccionAnterior->id}"] ?? null)
+                : null;
+
+            $gradoDestinoNombre = $gradoDestino?->nombre ?? $entrevista->grado_postula;
+
+            $resultado[$entrevista->id] = [
+                'origen_grado' => $gradoAnterior->nombre,
+                'origen_seccion' => $seccionAnterior->nombre,
+                'origen_ano' => (int) $ultimaMatricula->anoLectivo->anio,
+                'destino_grado' => $gradoDestinoNombre,
+                'destino_seccion' => $seccionAnterior->nombre,
+                'destino_ano' => $anoTargetNum,
+                'grado_seccion_id' => $gsDestino?->id,
+                'ano_lectivo_id' => $anoDestino?->id,
+                'falta_estructura' => $gsDestino === null,
+                'etiqueta' => "{$gradoAnterior->nombre} {$seccionAnterior->nombre} → {$gradoDestinoNombre} {$seccionAnterior->nombre}",
+            ];
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Resuelve el pase de sección automática para una sola entrevista de continuidad.
+     */
+    public function resolverSeccionContinuidad(EntrevistaAdmision $entrevista): ?array
+    {
+        return $this->resolverContinuidadEntrevistas([$entrevista])[$entrevista->id] ?? null;
+    }
+
+    /**
+     * Matricula en lote a todos los postulantes CONFORME con continuidad resuelta para el año indicado,
+     * avanzándolos de grado en su misma sección (ej. 1° B -> 2° B).
+     *
+     * @throws \Exception
+     */
+    public function matricularContinuidadMasivo(int $anoPostula): array
+    {
+        $referencia = new EntrevistaAdmision(['ano_lectivo_postula' => $anoPostula]);
+        $estadoMatricula = $this->estadoBloqueoMatricula($referencia);
+        if (!$estadoMatricula['puedeMatricular']) {
+            $anoStr = $estadoMatricula['anoActivo'] ? $estadoMatricula['anoActivo']->anio : 'actual';
+            throw new \Exception("La opción de matricular está bloqueada para el año de continuidad {$anoPostula}. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$estadoMatricula['bimestresCerrados']}/4 cerrados).");
+        }
+
+        $entrevistas = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
+            ->where('estado', 'nuevo_ingresante')
+            ->where('resultado_conformidad', 'CONFORME')
+            ->orderBy('id')
+            ->get();
+
+        $continuidadMap = $this->resolverContinuidadEntrevistas($entrevistas);
+        $matriculados = 0;
+        $omitidos = 0;
+
+        foreach ($entrevistas as $entrevista) {
+            $info = $continuidadMap[$entrevista->id] ?? null;
+            if (!$info || empty($info['grado_seccion_id']) || empty($info['ano_lectivo_id'])) {
+                $omitidos++;
+                continue;
+            }
+
+            $this->matricularPostulante($entrevista, (int) $info['grado_seccion_id'], (int) $info['ano_lectivo_id']);
+            $matriculados++;
+        }
+
+        return [
+            'matriculados' => $matriculados,
+            'omitidos' => $omitidos,
+        ];
+    }
+
+    /**
      * Búsqueda en vivo de estudiantes existentes (para reinscripción o hermanos en la IE).
      */
     public function buscarEstudiantes(string $query): array

@@ -106,6 +106,7 @@ class EntrevistasAdmisionTest extends TestCase
             $table->boolean('activo')->default(true);
             $table->foreignId('tutor_id')->nullable();
             $table->foreignId('cotutor_id')->nullable();
+            $table->foreignId('cotutor_personal_id')->nullable();
             $table->timestamps();
         });
 
@@ -1600,5 +1601,183 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertEquals(2027, (int) $ent2027Fresh->ano_lectivo_postula);
         $this->assertEquals('2° Primaria', $ent2027Fresh->grado_postula);
         $this->assertEquals(2, EntrevistaAdmision::where('estudiante_dni', '75112233')->count());
+    }
+
+    public function test_abrir_nuevo_ano_lectivo_replica_secciones_sin_docentes_tutores_ni_cotutores(): void
+    {
+        $grado2 = Grado::create(['nombre' => '2° Primaria', 'nivel' => 'primaria', 'orden' => 2]);
+        $seccionB = Seccion::create(['nombre' => 'B']);
+        $docenteId = Docente::first()->id;
+
+        // En el año activo (2027), 1° B y 2° B tienen tutor y co-tutor asignados
+        GradoSeccion::create([
+            'grado_id' => $this->gradoSeccion->grado_id,
+            'seccion_id' => $seccionB->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'activo' => true,
+            'tutor_id' => $docenteId,
+            'cotutor_id' => $docenteId,
+        ]);
+        GradoSeccion::create([
+            'grado_id' => $grado2->id,
+            'seccion_id' => $seccionB->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'activo' => true,
+            'tutor_id' => $docenteId,
+        ]);
+
+        // Abrir el nuevo año lectivo 2028
+        $resp = $this->actingAs($this->adminUser)->post(route('admin.anos-lectivos.store'), [
+            'anio' => 2028,
+            'replicar_secciones' => 1,
+        ]);
+        $resp->assertRedirect(route('admin.anos-lectivos.index'));
+        $resp->assertSessionHas('success');
+
+        $ano2028 = AnoLectivo::where('anio', 2028)->firstOrFail();
+        $this->assertFalse($ano2028->activo);
+
+        $secciones2028 = GradoSeccion::where('ano_lectivo_id', $ano2028->id)->get();
+        $this->assertCount(3, $secciones2028); // 1° A, 1° B, 2° B
+
+        // Ninguna sección copiada debe heredar tutor, co-tutor ni personal de apoyo
+        foreach ($secciones2028 as $gs) {
+            $this->assertNull($gs->tutor_id);
+            $this->assertNull($gs->cotutor_id);
+            $this->assertNull($gs->cotutor_personal_id);
+            $this->assertTrue($gs->activo);
+        }
+    }
+
+    public function test_continuidad_matricula_mantiene_misma_seccion_en_nuevo_ano_individual_y_masivo(): void
+    {
+        $grado1 = Grado::findOrFail($this->gradoSeccion->grado_id); // 1° Primaria
+        $grado2 = Grado::create(['nombre' => '2° Primaria', 'nivel' => 'primaria', 'orden' => 2]);
+        $seccionB = Seccion::create(['nombre' => 'B']);
+
+        $gs1B2027 = GradoSeccion::create([
+            'grado_id' => $grado1->id,
+            'seccion_id' => $seccionB->id,
+            'ano_lectivo_id' => $this->anoLectivo->id, // 2027
+            'activo' => true,
+        ]);
+        GradoSeccion::create([
+            'grado_id' => $grado2->id,
+            'seccion_id' => $seccionB->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'activo' => true,
+        ]);
+
+        // Crear Año Lectivo 2028 replicando las secciones automáticamente (sin tutores/docentes)
+        $this->actingAs($this->adminUser)->post(route('admin.anos-lectivos.store'), [
+            'anio' => 2028,
+            'replicar_secciones' => 1,
+        ]);
+        $ano2028 = AnoLectivo::where('anio', 2028)->firstOrFail();
+        $gs2B2028 = GradoSeccion::where('ano_lectivo_id', $ano2028->id)
+            ->where('grado_id', $grado2->id)
+            ->where('seccion_id', $seccionB->id)
+            ->firstOrFail();
+
+        // Dos estudiantes cursando 1° Primaria B en 2027
+        $est1 = Estudiante::create([
+            'dni' => '70112233',
+            'nombres' => 'SOFIA',
+            'apellido_paterno' => 'TORRES',
+            'apellido_materno' => 'DIAZ',
+            'fecha_nacimiento' => '2019-04-10',
+            'sexo' => 'F',
+            'nivel' => 'primaria',
+            'estado' => 'matriculado',
+        ]);
+        Matricula::create([
+            'estudiante_id' => $est1->id,
+            'grado_seccion_id' => $gs1B2027->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+
+        $est2 = Estudiante::create([
+            'dni' => '70112244',
+            'nombres' => 'DIEGO',
+            'apellido_paterno' => 'PEREZ',
+            'apellido_materno' => 'RUIZ',
+            'fecha_nacimiento' => '2019-06-15',
+            'sexo' => 'M',
+            'nivel' => 'primaria',
+            'estado' => 'matriculado',
+        ]);
+        Matricula::create([
+            'estudiante_id' => $est2->id,
+            'grado_seccion_id' => $gs1B2027->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+
+        // Entrevistas de continuidad 2028 + 1 externo sin matrícula previa
+        $entInd = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_id' => $est1->id,
+            'estudiante_dni' => '70112233',
+            'estudiante_nombres' => 'SOFIA',
+            'estudiante_apellido_paterno' => 'TORRES',
+            'estudiante_sexo' => 'F',
+            'resultado_conformidad' => 'CONFORME',
+            'estado' => 'nuevo_ingresante',
+        ]);
+        $entLote = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '70112244', // Incluso sin estudiante_id prellenado
+            'estudiante_nombres' => 'DIEGO',
+            'estudiante_apellido_paterno' => 'PEREZ',
+            'estudiante_sexo' => 'M',
+            'resultado_conformidad' => 'CONFORME',
+            'estado' => 'nuevo_ingresante',
+        ]);
+        $entExterno = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '70998877',
+            'estudiante_nombres' => 'EXTERNO',
+            'estudiante_apellido_paterno' => 'NUEVO',
+            'estudiante_sexo' => 'M',
+            'resultado_conformidad' => 'CONFORME',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        // 1. La vista Admisión 2028 debe mostrar el pase 1° Primaria B → 2° Primaria B y el botón en lote (2)
+        $vista = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['ano_postula' => 2028]));
+        $vista->assertStatus(200);
+        $vista->assertSee('Pase: 1° Primaria B → 2° Primaria B', false);
+        $vista->assertSee('Matricular Continuidad en Lote (2)', false);
+
+        // 2. Matricular individualmente sin especificar sección: debe asignarlo automáticamente a 2° B (2028)
+        $indResp = $this->actingAs($this->adminUser)->post(route('admin.admision.matricular', $entInd), []);
+        $indResp->assertRedirect();
+        $indResp->assertSessionHas('success');
+        $entIndFresh = $entInd->fresh();
+        $this->assertEquals('matriculado', $entIndFresh->estado);
+        $this->assertEquals($gs2B2028->id, $entIndFresh->grado_seccion_asignada_id);
+        $this->assertTrue(Matricula::where('estudiante_id', $est1->id)->where('ano_lectivo_id', $ano2028->id)->where('grado_seccion_id', $gs2B2028->id)->exists());
+
+        // 3. Matricular en lote el restante de continuidad: Diego pasa a 2° B (2028), Externo queda pendiente
+        $loteResp = $this->actingAs($this->adminUser)->post(route('admin.admision.matricular-continuidad'), [
+            'ano_postula' => 2028,
+        ]);
+        $loteResp->assertRedirect();
+        $loteResp->assertSessionHas('success');
+
+        $entLoteFresh = $entLote->fresh();
+        $this->assertEquals('matriculado', $entLoteFresh->estado);
+        $this->assertEquals($gs2B2028->id, $entLoteFresh->grado_seccion_asignada_id);
+        $this->assertTrue(Matricula::where('estudiante_id', $est2->id)->where('ano_lectivo_id', $ano2028->id)->where('grado_seccion_id', $gs2B2028->id)->exists());
+
+        // El externo sin matrícula previa sigue pendiente para asignación manual
+        $this->assertEquals('nuevo_ingresante', $entExterno->fresh()->estado);
     }
 }

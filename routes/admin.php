@@ -127,6 +127,7 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         // Años Lectivos (Escritura)
         Route::post('anos-lectivos', [AnoLectivoController::class, 'store'])->name('anos-lectivos.store');
         Route::post('anos-lectivos/{ano_lectivo}/activar', [AnoLectivoController::class, 'activar'])->name('anos-lectivos.activar');
+        Route::post('anos-lectivos/{ano_lectivo}/replicar-secciones', [AnoLectivoController::class, 'replicarSecciones'])->name('anos-lectivos.replicar-secciones');
 
         // Importaciones
         Route::get('importaciones/create', [ImportController::class, 'create'])->name('importaciones.create');
@@ -148,6 +149,7 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
             Route::post('/entrevista/guardar', [AdmisionController::class, 'guardarEnLinea'])->name('guardar-en-linea');
             Route::post('/entrevista/{entrevista}/cerrar', [AdmisionController::class, 'cerrarEntrevista'])->name('cerrar');
             Route::post('/importar', [AdmisionController::class, 'importar'])->name('importar');
+            Route::post('/matricular-continuidad', [AdmisionController::class, 'matricularContinuidadMasivo'])->name('matricular-continuidad');
             Route::post('/docentes/{docente}/toggle-entrevistador', [AdmisionController::class, 'toggleEntrevistador'])->name('docentes.toggle');
             Route::post('/{entrevista}/matricular', [AdmisionController::class, 'matricular'])->name('matricular');
             Route::delete('/{entrevista}', [AdmisionController::class, 'destroy'])->name('destroy');

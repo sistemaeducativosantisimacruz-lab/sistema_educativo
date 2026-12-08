@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AnoLectivo;
 use App\Models\GradoSeccion;
 use App\Models\Docente;
 use App\Models\PersonalApoyo;
@@ -218,5 +219,53 @@ class GradoSeccionService
             DB::rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Replica los grados y secciones activos del año origen hacia un nuevo año lectivo,
+     * dejando en blanco tutores, co-tutores y asignaciones docentes para su configuración manual.
+     */
+    public function replicarSeccionesParaNuevoAno(AnoLectivo $nuevoAno, ?AnoLectivo $anoOrigen = null): int
+    {
+        if (!$anoOrigen) {
+            $anoOrigen = AnoLectivo::where('activo', true)
+                ->where('id', '!=', $nuevoAno->id)
+                ->first()
+                ?? AnoLectivo::where('id', '!=', $nuevoAno->id)
+                    ->whereHas('gradoSecciones', fn ($q) => $q->where('activo', true))
+                    ->orderByDesc('anio')
+                    ->first();
+        }
+
+        if (!$anoOrigen) {
+            return 0;
+        }
+
+        $seccionesOrigen = GradoSeccion::where('ano_lectivo_id', $anoOrigen->id)
+            ->where('activo', true)
+            ->get();
+
+        $creadas = 0;
+        foreach ($seccionesOrigen as $gs) {
+            $nueva = GradoSeccion::firstOrCreate(
+                [
+                    'grado_id' => $gs->grado_id,
+                    'seccion_id' => $gs->seccion_id,
+                    'ano_lectivo_id' => $nuevoAno->id,
+                ],
+                [
+                    'activo' => true,
+                    'tutor_id' => null,
+                    'cotutor_id' => null,
+                    'cotutor_personal_id' => null,
+                ]
+            );
+
+            if ($nueva->wasRecentlyCreated) {
+                $creadas++;
+            }
+        }
+
+        return $creadas;
     }
 }

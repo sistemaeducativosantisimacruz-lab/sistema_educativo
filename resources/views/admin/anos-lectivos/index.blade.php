@@ -53,6 +53,7 @@
                                 <thead class="bg-gray-100">
                                     <tr>
                                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Año Escolar</th>
+                                        <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Grados y Secciones</th>
                                         <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Estado</th>
                                         <th class="px-6 py-4 text-right text-xs font-bold text-gray-600 uppercase tracking-wider">Acciones</th>
                                     </tr>
@@ -62,6 +63,17 @@
                                         <tr class="hover:bg-gray-50 transition">
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 <span class="text-lg font-bold text-gray-800">Año {{ $ano->anio }}</span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                @if($ano->grado_secciones_count > 0)
+                                                    <span class="px-2.5 py-1 inline-flex text-xs font-semibold rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                                        {{ $ano->grado_secciones_count }} secciones configuradas
+                                                    </span>
+                                                @else
+                                                    <span class="px-2.5 py-1 inline-flex text-xs font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                                        Sin secciones aún
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap">
                                                 @if($ano->activo)
@@ -74,7 +86,15 @@
                                                     </span>
                                                 @endif
                                             </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                                                @if(!$ano->activo && $ano->grado_secciones_count === 0 && $haySeccionesOrigen)
+                                                    <form action="{{ route('admin.anos-lectivos.replicar-secciones', $ano) }}" method="POST" class="inline">
+                                                        @csrf
+                                                        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-3 rounded shadow-sm transition text-xs" title="Copiar grados y secciones del año actual sin docentes, tutores ni co-tutores">
+                                                            Copiar Secciones
+                                                        </button>
+                                                    </form>
+                                                @endif
                                                 @if(!$ano->activo)
                                                     <form id="form-activar-{{ $ano->id }}" action="{{ route('admin.anos-lectivos.activar', $ano) }}" method="POST" class="inline">
                                                         @csrf
@@ -136,6 +156,14 @@
                                             <label for="anio" class="block text-sm font-bold text-gray-700">Año Escolar a Registrar</label>
                                             <input type="number" name="anio" id="anio" value="{{ $nextAnio }}" class="mt-1 block w-full bg-gray-100 border-gray-300 text-gray-600 rounded-md shadow-sm cursor-not-allowed font-bold text-lg" readonly required>
                                             @error('anio') <p class="text-red-500 text-xs mt-1 font-bold">{{ $message }}</p> @enderror
+                                        </div>
+                                        <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-md">
+                                            <label class="flex items-start gap-2.5 text-xs text-indigo-950 cursor-pointer">
+                                                <input type="checkbox" name="replicar_secciones" value="1" checked class="mt-0.5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500">
+                                                <span>
+                                                    <strong>Copiar grados y secciones del año actual</strong> para preparar la matrícula de continuidad (los docentes, tutores y co-tutores quedarán sin asignar para configurarlos manualmente).
+                                                </span>
+                                            </label>
                                         </div>
                                     </form>
                                 </div>

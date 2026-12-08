@@ -143,6 +143,30 @@ class AdmisionController extends Controller
         // Postulantes paginados
         $entrevistas = $query->orderByDesc('id')->paginate(15)->withQueryString();
 
+        // Resolver pase automático de misma sección para continuidad en la página actual
+        $continuidadPageMap = $service->resolverContinuidadEntrevistas($entrevistas->getCollection());
+        foreach ($entrevistas->getCollection() as $entItem) {
+            $entItem->setAttribute('continuidad_sugerida', $continuidadPageMap[$entItem->id] ?? null);
+        }
+
+        // Contar postulantes CONFORME listos para matrícula de continuidad en lote
+        $totalContinuidadElegible = 0;
+        $totalContinuidadSinEstructura = 0;
+        if ($anoPostula) {
+            $candidatasContinuidad = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
+                ->where('estado', 'nuevo_ingresante')
+                ->where('resultado_conformidad', 'CONFORME')
+                ->get(['id', 'estudiante_id', 'estudiante_dni', 'grado_postula', 'nivel', 'ano_lectivo_postula']);
+            $mapaElegibles = $service->resolverContinuidadEntrevistas($candidatasContinuidad);
+            foreach ($mapaElegibles as $info) {
+                if (!empty($info['grado_seccion_id'])) {
+                    $totalContinuidadElegible++;
+                } elseif (!empty($info['falta_estructura'])) {
+                    $totalContinuidadSinEstructura++;
+                }
+            }
+        }
+
         // Opciones para filtros y modal de asignación
         $anosLectivos = AnoLectivo::orderByDesc('anio')->get();
 
@@ -157,6 +181,7 @@ class AdmisionController extends Controller
             ->where('activo', true)
             ->get()
             ->sortBy([
+                fn ($a, $b) => ($b->anoLectivo?->anio ?? 0) <=> ($a->anoLectivo?->anio ?? 0),
                 fn ($a, $b) => $a->grado->orden <=> $b->grado->orden,
                 fn ($a, $b) => $a->seccion->nombre <=> $b->seccion->nombre,
             ]);
@@ -194,7 +219,9 @@ class AdmisionController extends Controller
             'docentes',
             'docentesParaAsignar',
             'gradosPostulaDisponibles',
-            'todosLosAnos'
+            'todosLosAnos',
+            'totalContinuidadElegible',
+            'totalContinuidadSinEstructura'
         ));
     }
 
@@ -421,7 +448,7 @@ class AdmisionController extends Controller
     public function matricular(Request $request, EntrevistaAdmision $entrevista, EntrevistaImportService $service)
     {
         $request->validate([
-            'grado_seccion_id' => 'required|exists:grado_secciones,id',
+            'grado_seccion_id' => 'nullable|exists:grado_secciones,id',
             'ano_lectivo_id' => 'nullable|exists:anos_lectivos,id',
         ]);
 
@@ -432,7 +459,17 @@ class AdmisionController extends Controller
             return back()->with('error', "La opción de matricular está bloqueada para el año de continuidad {$entrevista->ano_lectivo_postula}. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$estadoMatricula['bimestresCerrados']}/4 cerrados).");
         }
 
-        $gradoSeccion = GradoSeccion::findOrFail($request->grado_seccion_id);
+        $gradoSeccionId = $request->grado_seccion_id;
+        if (!$gradoSeccionId) {
+            $continuidad = $service->resolverSeccionContinuidad($entrevista);
+            $gradoSeccionId = $continuidad['grado_seccion_id'] ?? null;
+        }
+
+        if (!$gradoSeccionId) {
+            return back()->with('error', "Seleccione una sección de destino válida (o verifique que el Año Lectivo {$entrevista->ano_lectivo_postula} tenga creados sus grados y secciones en Configuración).");
+        }
+
+        $gradoSeccion = GradoSeccion::findOrFail($gradoSeccionId);
         $anoLectivoId = $request->ano_lectivo_id ?: $gradoSeccion->ano_lectivo_id;
 
         try {
@@ -442,6 +479,34 @@ class AdmisionController extends Controller
                 ->with('success', "¡Postulante {$entrevista->nombre_completo_estudiante} matriculado exitosamente en {$resultado['seccion']}!");
         } catch (\Exception $e) {
             return back()->with('error', 'Error al procesar la matrícula: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Matricula en lote a todos los postulantes CONFORME de continuidad manteniéndolos en su misma sección.
+     */
+    public function matricularContinuidadMasivo(Request $request, EntrevistaImportService $service)
+    {
+        $request->validate([
+            'ano_postula' => 'required|integer|min:2000',
+        ]);
+
+        try {
+            $res = $service->matricularContinuidadMasivo((int) $request->ano_postula);
+
+            if ($res['matriculados'] === 0) {
+                return back()->with('info', 'No se encontraron postulantes CONFORME pendientes con continuidad de sección lista para matricular.');
+            }
+
+            $msg = "Matrícula de continuidad completada: {$res['matriculados']} estudiante(s) promovido(s) de grado conservando su misma sección.";
+            if ($res['omitidos'] > 0) {
+                $msg .= " ({$res['omitidos']} postulante(s) externos o sin estructura de sección quedaron pendientes para asignación manual).";
+            }
+
+            return redirect()->route('admin.admision.index', ['ano_postula' => (int) $request->ano_postula])
+                ->with('success', $msg);
+        } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
         }
     }
 

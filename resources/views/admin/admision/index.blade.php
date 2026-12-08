@@ -135,6 +135,7 @@
             return this.docentesList.filter(d => d.es_entrevistador).length;
         },
         selectedEntrevista: null,
+        selectedGradoSeccionId: '',
         puedeMatricularEntrevista(entrevista) {
             if (this.puedeMatricular) return true;
             if (!this.anoActivoAnio || !entrevista || !entrevista.ano_lectivo_postula) return false;
@@ -146,6 +147,9 @@
                 return;
             }
             this.selectedEntrevista = entrevista;
+            this.selectedGradoSeccionId = entrevista?.continuidad_sugerida?.grado_seccion_id
+                ? String(entrevista.continuidad_sugerida.grado_seccion_id)
+                : '';
             this.showAssignModal = true;
         },
         openDetail(entrevista) {
@@ -191,6 +195,30 @@
                     form.innerHTML = `
                         <input type='hidden' name='_token' value='${document.querySelector('meta[name=\'csrf-token\']').getAttribute('content')}'>
                         <input type='hidden' name='_method' value='DELETE'>
+                    `;
+                    document.body.appendChild(form);
+                    form.submit();
+                }
+            });
+        },
+        confirmarMatricularContinuidadMasivo(anoPostula, cantidad) {
+            Swal.fire({
+                title: `¿Matricular ${cantidad} estudiante(s) de continuidad (${anoPostula})?`,
+                html: `<p class='text-sm text-gray-600'>Cada postulante <strong>CONFORME</strong> con matrícula previa será promovido al grado que le corresponde en ${anoPostula} conservando automáticamente <strong>su misma sección</strong> (ej. 1° B → 2° B).</p><p class='text-xs text-indigo-700 mt-2 font-medium'>Los postulantes nuevos externos o sin conformidad seguirán disponibles para asignación manual.</p>`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#059669',
+                cancelButtonColor: '#4b5563',
+                confirmButtonText: 'Sí, matricular continuidad',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '{{ route('admin.admision.matricular-continuidad') }}';
+                    form.innerHTML = `
+                        <input type='hidden' name='_token' value='${document.querySelector('meta[name=\'csrf-token\']').getAttribute('content')}'>
+                        <input type='hidden' name='ano_postula' value='${anoPostula}'>
                     `;
                     document.body.appendChild(form);
                     form.submit();
@@ -403,6 +431,36 @@
                 </form>
             </div>
 
+            @if(auth()->user()->puedeEditar() && $anoPostula)
+                @php
+                    $puedeMatricularVista = $puedeMatricular || ($anoActivo && (int) $anoPostula <= (int) $anoActivo->anio);
+                @endphp
+                @if($totalContinuidadElegible > 0 && $puedeMatricularVista)
+                    <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                        <div class="text-xs text-emerald-950">
+                            <span class="font-bold text-sm block text-emerald-900">Pase Automático de Misma Sección ({{ $anoPostula }})</span>
+                            Hay <strong>{{ $totalContinuidadElegible }}</strong> postulante(s) CONFORME con matrícula previa listos para avanzar de grado manteniendo su misma sección.
+                        </div>
+                        <button type="button" @click="confirmarMatricularContinuidadMasivo({{ (int) $anoPostula }}, {{ $totalContinuidadElegible }})"
+                                class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 shadow-sm transition shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            Matricular Continuidad en Lote ({{ $totalContinuidadElegible }})
+                        </button>
+                    </div>
+                @elseif($totalContinuidadSinEstructura > 0)
+                    <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-indigo-950">
+                        <div>
+                            Hay <strong>{{ $totalContinuidadSinEstructura }}</strong> postulante(s) de continuidad para <strong>{{ $anoPostula }}</strong>, pero aún no se han creado sus grados y secciones en el año {{ $anoPostula }}.
+                        </div>
+                        <a href="{{ route('admin.anos-lectivos.index') }}" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 transition shrink-0">
+                            Ir a Años Lectivos
+                        </a>
+                    </div>
+                @endif
+            @endif
+
             <!-- Tabla de Postulantes -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="overflow-x-auto">
@@ -446,6 +504,14 @@
                                             <span class="text-gray-300">·</span>
                                             <span class="font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">Año {{ $entrevista->ano_lectivo_postula }}</span>
                                         </div>
+                                        @if(!empty($entrevista->continuidad_sugerida))
+                                            <div class="mt-1">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold {{ !empty($entrevista->continuidad_sugerida['grado_seccion_id']) ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200' }}"
+                                                      title="Misma sección que el año {{ $entrevista->continuidad_sugerida['origen_ano'] }}">
+                                                    Pase: {{ $entrevista->continuidad_sugerida['etiqueta'] }}
+                                                </span>
+                                            </div>
+                                        @endif
                                         @if($entrevista->colegio_procedencia)
                                             <div class="text-xs text-indigo-600 truncate max-w-xs mt-0.5" title="Colegio de procedencia">
                                                 Col: {{ $entrevista->colegio_procedencia }}
@@ -813,12 +879,27 @@
                                             </div>
                                         </div>
 
+                                        <!-- Aviso de continuidad de misma sección -->
+                                        <template x-if="selectedEntrevista.continuidad_sugerida && selectedEntrevista.continuidad_sugerida.grado_seccion_id">
+                                            <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-lg text-xs text-indigo-900">
+                                                <strong>Continuidad automática (misma sección):</strong>
+                                                El estudiante cursó <span class="font-bold" x-text="`${selectedEntrevista.continuidad_sugerida.origen_grado} ${selectedEntrevista.continuidad_sugerida.origen_seccion} (${selectedEntrevista.continuidad_sugerida.origen_ano})`"></span>.
+                                                Se preseleccionó <span class="font-bold" x-text="`${selectedEntrevista.continuidad_sugerida.destino_grado} - Sección ${selectedEntrevista.continuidad_sugerida.destino_seccion} (Año ${selectedEntrevista.continuidad_sugerida.destino_ano})`"></span>.
+                                            </div>
+                                        </template>
+                                        <template x-if="selectedEntrevista.continuidad_sugerida && selectedEntrevista.continuidad_sugerida.falta_estructura">
+                                            <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+                                                <strong>Sección sugerida pendiente de crear:</strong>
+                                                El estudiante proviene de <span class="font-bold" x-text="`${selectedEntrevista.continuidad_sugerida.origen_grado} ${selectedEntrevista.continuidad_sugerida.origen_seccion}`"></span>, pero aún no existe <span class="font-bold" x-text="`${selectedEntrevista.continuidad_sugerida.destino_grado} ${selectedEntrevista.continuidad_sugerida.destino_seccion}`"></span> en el año <span x-text="selectedEntrevista.continuidad_sugerida.destino_ano"></span>. Puede generar las secciones automáticamente desde <strong>Años Lectivos</strong>.
+                                            </div>
+                                        </template>
+
                                         <!-- Selector de Sección -->
                                         <div>
                                             <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">
                                                 Sección de Destino <span class="text-rose-500">*</span>
                                             </label>
-                                            <select name="grado_seccion_id" required class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                                            <select name="grado_seccion_id" x-model="selectedGradoSeccionId" required class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                                                 <option value="">-- Seleccionar Sección --</option>
                                                 @foreach($gradoSecciones as $gs)
                                                     <option value="{{ $gs->id }}">
