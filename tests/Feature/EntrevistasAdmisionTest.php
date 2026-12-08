@@ -1489,4 +1489,63 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertLessThanOrEqual(15, strlen($e2->estudiante_dni));
         $this->assertNotEquals($e1->estudiante_dni, $e2->estudiante_dni);
     }
+
+    public function test_entrevista_continuidad_otro_ano_no_sobrescribe_entrevista_matriculada_previa(): void
+    {
+        // 1. Estudiante nuevo entrevistado y matriculado durante 2026
+        $ent2026 = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2026,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '75112233',
+            'estudiante_nombres' => 'ANDREA',
+            'estudiante_apellido_paterno' => 'SILVA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+            'estado' => 'matriculado',
+            'estado_entrevista' => 'completada',
+            'resultado_conformidad' => 'CONFORME',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        // 2. Incluso si se inicia un nuevo borrador con su DNI sin cambiar aún el año (2026), NO debe sobrescribir la ficha 2026 matriculada
+        $draftResp = $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.guardar-en-linea'), [
+            'ano_lectivo_postula' => 2026,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '75112233',
+            'estudiante_nombres' => 'ANDREA',
+            'estudiante_apellido_paterno' => 'SILVA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+        ]);
+        $draftResp->assertStatus(200)->assertJson(['success' => true]);
+        $newId = $draftResp->json('entrevista_id');
+        $this->assertNotEquals($ent2026->id, $newId);
+
+        // 3. Al continuar y guardar como continuidad 2027, ambas entrevistas coexisten intactas
+        $updResp = $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.guardar-en-linea'), [
+            'entrevista_id' => $newId,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '75112233',
+            'estudiante_nombres' => 'ANDREA',
+            'estudiante_apellido_paterno' => 'SILVA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+        ]);
+        $updResp->assertStatus(200)->assertJson(['ano_lectivo_postula' => 2027]);
+
+        $ent2026Fresh = EntrevistaAdmision::findOrFail($ent2026->id);
+        $ent2027Fresh = EntrevistaAdmision::findOrFail($newId);
+
+        $this->assertEquals(2026, (int) $ent2026Fresh->ano_lectivo_postula);
+        $this->assertEquals('1° Primaria', $ent2026Fresh->grado_postula);
+        $this->assertEquals('matriculado', $ent2026Fresh->estado);
+
+        $this->assertEquals(2027, (int) $ent2027Fresh->ano_lectivo_postula);
+        $this->assertEquals('2° Primaria', $ent2027Fresh->grado_postula);
+        $this->assertEquals(2, EntrevistaAdmision::where('estudiante_dni', '75112233')->count());
+    }
 }

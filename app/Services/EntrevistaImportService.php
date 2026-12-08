@@ -1086,13 +1086,19 @@ class EntrevistaImportService
         }
 
         if (strlen($dniEstudiante) >= 8) {
-            $entrevista = EntrevistaAdmision::firstOrNew([
-                'estudiante_dni' => $dniEstudiante,
-                'ano_lectivo_postula' => $anoPostula,
-            ]);
-            $entrevista->fill($payload);
-            $entrevista->save();
-            return $entrevista;
+            // Reutilizar únicamente un borrador abierto del mismo entrevistador en ese año;
+            // nunca sobrescribir una ficha ya completada, matriculada o de otro año lectivo.
+            $borradorExistente = EntrevistaAdmision::where('estudiante_dni', $dniEstudiante)
+                ->where('ano_lectivo_postula', $anoPostula)
+                ->where('estado_entrevista', 'en_progreso')
+                ->where('estado', '!=', 'matriculado')
+                ->where('docente_entrevistador_id', $docenteId)
+                ->first();
+
+            if ($borradorExistente) {
+                $borradorExistente->update($payload);
+                return $borradorExistente;
+            }
         }
 
         return EntrevistaAdmision::create($payload);
