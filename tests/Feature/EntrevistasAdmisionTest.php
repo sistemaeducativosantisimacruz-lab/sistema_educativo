@@ -929,33 +929,86 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertStringContainsString('55667788', $entrevista->respuestas_cuestionario['recoge_dni']);
     }
 
-    public function test_no_se_puede_matricular_si_los_cuatro_bimestres_del_ano_activo_no_estan_cerrados(): void
+    public function test_no_se_puede_matricular_continuidad_si_los_cuatro_bimestres_del_ano_activo_no_estan_cerrados(): void
     {
-        // Reabrir el 4to bimestre del año activo para simular año lectivo aún en curso
+        // Reabrir el 4to bimestre del año activo (2027) para simular año lectivo aún en curso
         Bimestre::where('ano_lectivo_id', $this->anoLectivo->id)->where('numero', 4)->update(['estado' => 'abierto']);
 
-        $entrevista = EntrevistaAdmision::create([
-            'ano_lectivo_postula' => 2027,
+        $entrevistaContinuidad = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
             'nivel' => 'primaria',
             'grado_postula' => '1° Primaria',
             'estudiante_dni' => '99887766',
-            'estudiante_nombres' => 'POSTULANTE PRUEBA',
+            'estudiante_nombres' => 'POSTULANTE CONTINUIDAD',
             'estado' => 'nuevo_ingresante',
         ]);
 
-        // 1. Intentar matricular mediante controlador: debe ser bloqueado y redirigir con error
-        $response = $this->actingAs($this->adminUser)->from(route('admin.admision.index'))->post(route('admin.admision.matricular', $entrevista), [
+        // 1. Intentar matricular continuidad (2028 > 2027) mediante controlador: debe ser bloqueado y redirigir con error
+        $response = $this->actingAs($this->adminUser)->from(route('admin.admision.index'))->post(route('admin.admision.matricular', $entrevistaContinuidad), [
             'grado_seccion_id' => $this->gradoSeccion->id,
         ]);
 
         $response->assertRedirect(route('admin.admision.index'));
         $response->assertSessionHas('error');
-        $this->assertEquals('nuevo_ingresante', $entrevista->fresh()->estado);
+        $this->assertEquals('nuevo_ingresante', $entrevistaContinuidad->fresh()->estado);
 
-        // 2. Intentar matricular mediante servicio: debe lanzar excepción impidiendo la operación
+        // 2. Intentar matricular continuidad mediante servicio: debe lanzar excepción impidiendo la operación
         $this->expectException(\Exception::class);
         $this->expectExceptionMessage('La opción de matricular está bloqueada');
-        app(EntrevistaImportService::class)->matricularPostulante($entrevista, $this->gradoSeccion->id, $this->anoLectivo->id);
+        app(EntrevistaImportService::class)->matricularPostulante($entrevistaContinuidad, $this->gradoSeccion->id, $this->anoLectivo->id);
+    }
+
+    public function test_si_permite_matricular_ano_activo_con_bimestres_abiertos_y_muestra_estado_correcto_en_vista(): void
+    {
+        // Simular año lectivo activo 2027 con bimestre 4 aún abierto
+        Bimestre::where('ano_lectivo_id', $this->anoLectivo->id)->where('numero', 4)->update(['estado' => 'abierto']);
+
+        $entrevistaActual = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76655443',
+            'estudiante_nombres' => 'INGRESANTE ACTUAL',
+            'estudiante_apellido_paterno' => 'ROJAS',
+            'estudiante_apellido_materno' => 'PAZ',
+            'estado' => 'nuevo_ingresante',
+            'resultado_conformidad' => 'CONFORME',
+        ]);
+
+        $entrevistaContinuidad = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76655444',
+            'estudiante_nombres' => 'POSTULANTE FUTURO',
+            'estudiante_apellido_paterno' => 'LUNA',
+            'estudiante_apellido_materno' => 'VEGA',
+            'estado' => 'nuevo_ingresante',
+            'resultado_conformidad' => 'CONFORME',
+        ]);
+
+        // En la vista filtrada al año activo (2027), debe habilitar el botón openAssign y no mostrar banner de bloqueo
+        $vistaActual = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['ano_postula' => 2027]));
+        $vistaActual->assertStatus(200);
+        $vistaActual->assertSee('openAssign(', false);
+        $vistaActual->assertDontSee('Matrícula de Continuidad');
+
+        // En la vista filtrada al año de continuidad (2028), debe mostrar bloqueo y aviso de bimestres pendientes
+        $vistaContinuidad = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['ano_postula' => 2028]));
+        $vistaContinuidad->assertStatus(200);
+        $vistaContinuidad->assertSee('Matrícula de Continuidad (2028) Bloqueada', false);
+        $vistaContinuidad->assertSee('mostrarAvisoMatriculaBloqueada(', false);
+
+        // Debe permitir matricular al postulante del año activo (2027) aun con bimestres abiertos
+        $matResp = $this->actingAs($this->adminUser)->post(route('admin.admision.matricular', $entrevistaActual), [
+            'grado_seccion_id' => $this->gradoSeccion->id,
+        ]);
+        $matResp->assertRedirect();
+        $matResp->assertSessionHas('success');
+        $this->assertEquals('matriculado', $entrevistaActual->fresh()->estado);
+
+        // Y mantener bloqueada la del año de continuidad (2028)
+        $this->assertEquals('nuevo_ingresante', $entrevistaContinuidad->fresh()->estado);
     }
 
     public function test_descargar_consolidado_retorna_archivo_excel_con_todas_las_hojas(): void

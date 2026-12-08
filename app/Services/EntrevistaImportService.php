@@ -607,6 +607,35 @@ class EntrevistaImportService
     }
 
     /**
+     * Evalúa si la matrícula desde Admisión está habilitada según el cierre de bimestres del año activo.
+     * La restricción de los 4 bimestres cerrados aplica solo para postulaciones/continuidad de años futuros (> año activo).
+     */
+    public function estadoBloqueoMatricula(?EntrevistaAdmision $entrevista = null): array
+    {
+        $anoActivo = AnoLectivo::where('activo', true)->first();
+        $bimestresTotal = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->count() : 0;
+        $bimestresCerrados = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->where('estado', 'cerrado')->count() : 0;
+        $bimestresTodosCerrados = ($anoActivo && $bimestresTotal >= 4 && $bimestresCerrados >= 4);
+
+        $requiereBimestresCerrados = true;
+        if ($entrevista && $anoActivo) {
+            $anoPostula = (int) ($entrevista->ano_lectivo_postula ?: $anoActivo->anio);
+            $requiereBimestresCerrados = $anoPostula > (int) $anoActivo->anio;
+        }
+
+        $puedeMatricular = $anoActivo !== null && (!$requiereBimestresCerrados || $bimestresTodosCerrados);
+
+        return [
+            'anoActivo' => $anoActivo,
+            'bimestresTotal' => $bimestresTotal,
+            'bimestresCerrados' => $bimestresCerrados,
+            'bimestresTodosCerrados' => $bimestresTodosCerrados,
+            'requiereBimestresCerrados' => $requiereBimestresCerrados,
+            'puedeMatricular' => $puedeMatricular,
+        ];
+    }
+
+    /**
      * Asigna sección y formaliza la matrícula de un postulante en una sola transacción segura.
      *
      * @param EntrevistaAdmision $entrevista
@@ -621,14 +650,12 @@ class EntrevistaImportService
             throw new \Exception("Este estudiante ya ha sido matriculado previamente.");
         }
 
-        // Validar que los 4 bimestres del año lectivo activo estén formalmente cerrados en el sistema
-        $anoActivo = AnoLectivo::where('activo', true)->first();
-        $bimestresTotal = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->count() : 0;
-        $bimestresCerrados = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->where('estado', 'cerrado')->count() : 0;
-
-        if (!$anoActivo || $bimestresTotal < 4 || $bimestresCerrados < 4) {
+        $estadoMatricula = $this->estadoBloqueoMatricula($entrevista);
+        if (!$estadoMatricula['puedeMatricular']) {
+            $anoActivo = $estadoMatricula['anoActivo'];
+            $bimestresCerrados = $estadoMatricula['bimestresCerrados'];
             $anoStr = $anoActivo ? $anoActivo->anio : 'actual';
-            throw new \Exception("La opción de matricular está bloqueada. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$bimestresCerrados}/4 cerrados).");
+            throw new \Exception("La opción de matricular está bloqueada para el año de continuidad {$entrevista->ano_lectivo_postula}. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$bimestresCerrados}/4 cerrados).");
         }
 
         $gradoSeccion = GradoSeccion::with('grado', 'seccion')->findOrFail($gradoSeccionId);

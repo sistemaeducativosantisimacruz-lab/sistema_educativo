@@ -135,9 +135,14 @@
             return this.docentesList.filter(d => d.es_entrevistador).length;
         },
         selectedEntrevista: null,
+        puedeMatricularEntrevista(entrevista) {
+            if (this.puedeMatricular) return true;
+            if (!this.anoActivoAnio || !entrevista || !entrevista.ano_lectivo_postula) return false;
+            return parseInt(entrevista.ano_lectivo_postula, 10) <= parseInt(this.anoActivoAnio, 10);
+        },
         openAssign(entrevista) {
-            if (!this.puedeMatricular) {
-                this.mostrarAvisoMatriculaBloqueada();
+            if (!this.puedeMatricularEntrevista(entrevista)) {
+                this.mostrarAvisoMatriculaBloqueada(entrevista);
                 return;
             }
             this.selectedEntrevista = entrevista;
@@ -147,15 +152,16 @@
             this.selectedEntrevista = entrevista;
             this.showDetailModal = true;
         },
-        mostrarAvisoMatriculaBloqueada() {
+        mostrarAvisoMatriculaBloqueada(entrevista = null) {
+            const anoContinuidad = entrevista?.ano_lectivo_postula || (this.anoActivoAnio ? parseInt(this.anoActivoAnio, 10) + 1 : 'próximo');
             Swal.fire({
                 icon: 'warning',
-                title: 'Matrícula Bloqueada',
+                title: `Matrícula ${anoContinuidad} Bloqueada`,
                 html: `
                     <div class='text-left text-sm space-y-3'>
-                        <p>La opción de formalizar la matrícula se encuentra <strong>bloqueada</strong> en este momento.</p>
+                        <p>La opción de formalizar la matrícula para el año de continuidad <strong>${anoContinuidad}</strong> se encuentra <strong>bloqueada</strong> en este momento.</p>
                         <div class='p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 text-xs leading-relaxed'>
-                            <strong>Requisito del Sistema:</strong> Para iniciar el proceso de matrícula, es necesario que los <strong>4 bimestres</strong> del año lectivo activo (${this.anoActivoAnio || 'actual'}) estén completamente cerrados en el sistema y el año escolar concluido.
+                            <strong>Requisito del Sistema:</strong> Para matricular postulantes de continuidad / próximo año lectivo, es necesario que los <strong>4 bimestres</strong> del año lectivo activo (${this.anoActivoAnio || 'actual'}) estén completamente cerrados en el sistema. Las entrevistas del año lectivo en curso (${this.anoActivoAnio || 'actual'}) sí pueden matricularse directamente.
                         </div>
                         <div class='text-xs text-gray-700 font-semibold flex items-center justify-between p-2 bg-gray-50 rounded-lg border border-gray-200'>
                             <span>Progreso de bimestres cerrados:</span>
@@ -232,8 +238,8 @@
                 </div>
             @endif
 
-            <!-- Banner informativo si la matrícula se encuentra bloqueada por bimestres pendientes -->
-            @if(!$puedeMatricular)
+            <!-- Banner informativo si la matrícula de continuidad se encuentra bloqueada por bimestres pendientes -->
+            @if(!$puedeMatricular && (!$anoActivo || !$anoPostula || (int) $anoPostula > (int) $anoActivo->anio))
                 <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3.5 text-amber-950 shadow-sm">
                     <div class="p-2 bg-amber-100 text-amber-800 rounded-lg shrink-0">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -242,13 +248,13 @@
                     </div>
                     <div class="flex-1 text-sm">
                         <div class="font-bold text-amber-950 flex flex-wrap items-center gap-2">
-                            <span>Opción de Matrícula Bloqueada</span>
+                            <span>Matrícula de Continuidad ({{ ($anoActivo ? $anoActivo->anio : $anoActual) + 1 }}) Bloqueada</span>
                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-amber-200 text-amber-900 border border-amber-300">
                                 {{ $bimestresCerrados }}/4 Bimestres Cerrados en {{ $anoActivo ? $anoActivo->anio : 'Año Actual' }}
                             </span>
                         </div>
                         <p class="text-xs text-amber-800 mt-1 leading-relaxed">
-                            Para formalizar la matrícula y asignación de aula de un postulante, es requisito que el año lectivo en curso esté finalizado y los <strong>4 bimestres</strong> estén formalmente cerrados en el sistema.
+                            Para matricular postulantes de <strong>continuidad / próximo año lectivo</strong>, es requisito que el año lectivo en curso ({{ $anoActivo ? $anoActivo->anio : 'actual' }}) haya concluido y los <strong>4 bimestres</strong> estén cerrados. Las entrevistas del año lectivo actual ({{ $anoActivo ? $anoActivo->anio : $anoActual }}) sí pueden matricularse directamente.
                         </p>
                     </div>
                 </div>
@@ -559,7 +565,10 @@
                                         @if(auth()->user()->puedeEditar())
                                             <!-- Asignar Sección / Matricular -->
                                             @if($entrevista->estado === 'nuevo_ingresante')
-                                                @if($puedeMatricular)
+                                                @php
+                                                    $puedeMatricularFila = $puedeMatricular || ($anoActivo && (int) $entrevista->ano_lectivo_postula <= (int) $anoActivo->anio);
+                                                @endphp
+                                                @if($puedeMatricularFila)
                                                     <button type="button" @click="openAssign({{ json_encode($entrevista) }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 shadow-sm transition" title="Asignar Sección y Matricular">
                                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path>
@@ -567,7 +576,7 @@
                                                         Matricular
                                                     </button>
                                                 @else
-                                                    <button type="button" @click="mostrarAvisoMatriculaBloqueada()" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 border border-gray-300 text-gray-500 rounded-lg text-xs font-semibold hover:bg-gray-200 hover:text-gray-800 shadow-sm transition cursor-pointer" title="Matrícula bloqueada: requiere que los 4 bimestres del año lectivo estén cerrados">
+                                                    <button type="button" @click="mostrarAvisoMatriculaBloqueada({{ json_encode($entrevista) }})" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 border border-gray-300 text-gray-500 rounded-lg text-xs font-semibold hover:bg-gray-200 hover:text-gray-800 shadow-sm transition cursor-pointer" title="Matrícula de continuidad bloqueada: requiere que los 4 bimestres del año lectivo activo estén cerrados">
                                                         <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
                                                         </svg>

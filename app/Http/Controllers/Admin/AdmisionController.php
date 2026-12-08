@@ -20,7 +20,7 @@ class AdmisionController extends Controller
     /**
      * Listado general de postulantes y entrevistas de admisión.
      */
-    public function index(Request $request)
+    public function index(Request $request, EntrevistaImportService $service)
     {
         $anoActual = AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
 
@@ -145,12 +145,13 @@ class AdmisionController extends Controller
 
         // Opciones para filtros y modal de asignación
         $anosLectivos = AnoLectivo::orderByDesc('anio')->get();
-        $anoActivo = AnoLectivo::where('activo', true)->first();
 
-        // Control de bloqueo de matrícula: requiere que el año lectivo activo tenga sus 4 bimestres cerrados
-        $bimestresTotal = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->count() : 0;
-        $bimestresCerrados = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->where('estado', 'cerrado')->count() : 0;
-        $puedeMatricular = ($anoActivo && $bimestresTotal >= 4 && $bimestresCerrados >= 4);
+        // Control de bloqueo de matrícula para postulantes de continuidad/año futuro: requiere 4 bimestres cerrados en el año activo
+        $estadoMatricula = $service->estadoBloqueoMatricula();
+        $anoActivo = $estadoMatricula['anoActivo'];
+        $bimestresTotal = $estadoMatricula['bimestresTotal'];
+        $bimestresCerrados = $estadoMatricula['bimestresCerrados'];
+        $puedeMatricular = $estadoMatricula['bimestresTodosCerrados'];
         
         $gradoSecciones = GradoSeccion::with(['grado', 'seccion', 'anoLectivo'])
             ->where('activo', true)
@@ -424,14 +425,11 @@ class AdmisionController extends Controller
             'ano_lectivo_id' => 'nullable|exists:anos_lectivos,id',
         ]);
 
-        // Validar que los 4 bimestres del año lectivo activo estén cerrados
-        $anoActivo = AnoLectivo::where('activo', true)->first();
-        $bimestresTotal = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->count() : 0;
-        $bimestresCerrados = $anoActivo ? Bimestre::where('ano_lectivo_id', $anoActivo->id)->where('estado', 'cerrado')->count() : 0;
-
-        if (!$anoActivo || $bimestresTotal < 4 || $bimestresCerrados < 4) {
-            $anoStr = $anoActivo ? $anoActivo->anio : 'actual';
-            return back()->with('error', "La opción de matricular está bloqueada. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$bimestresCerrados}/4 cerrados).");
+        // Validar que los 4 bimestres del año lectivo activo estén cerrados si es matrícula de continuidad/año futuro
+        $estadoMatricula = $service->estadoBloqueoMatricula($entrevista);
+        if (!$estadoMatricula['puedeMatricular']) {
+            $anoStr = $estadoMatricula['anoActivo'] ? $estadoMatricula['anoActivo']->anio : 'actual';
+            return back()->with('error', "La opción de matricular está bloqueada para el año de continuidad {$entrevista->ano_lectivo_postula}. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$estadoMatricula['bimestresCerrados']}/4 cerrados).");
         }
 
         $gradoSeccion = GradoSeccion::findOrFail($request->grado_seccion_id);
