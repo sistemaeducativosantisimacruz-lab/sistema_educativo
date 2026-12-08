@@ -149,14 +149,11 @@ class AdmisionController extends Controller
             $entItem->setAttribute('continuidad_sugerida', $continuidadPageMap[$entItem->id] ?? null);
         }
 
-        // Contar postulantes CONFORME listos para matrícula de continuidad en lote
+        // Contar postulantes CONFORME y Completada listos para matrícula de continuidad masiva
         $totalContinuidadElegible = 0;
         $totalContinuidadSinEstructura = 0;
         if ($anoPostula) {
-            $candidatasContinuidad = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
-                ->where('estado', 'nuevo_ingresante')
-                ->where('resultado_conformidad', 'CONFORME')
-                ->get(['id', 'estudiante_id', 'estudiante_dni', 'grado_postula', 'nivel', 'ano_lectivo_postula']);
+            $candidatasContinuidad = $service->entrevistasElegiblesContinuidad((int) $anoPostula);
             $mapaElegibles = $service->resolverContinuidadEntrevistas($candidatasContinuidad);
             foreach ($mapaElegibles as $info) {
                 if (!empty($info['grado_seccion_id'])) {

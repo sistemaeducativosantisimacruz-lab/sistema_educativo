@@ -911,8 +911,22 @@ class EntrevistaImportService
     }
 
     /**
-     * Matricula en lote a todos los postulantes CONFORME con continuidad resuelta para el año indicado,
-     * avanzándolos de grado en su misma sección (ej. 1° B -> 2° B).
+     * Obtiene las entrevistas de un año elegibles para matrícula masiva:
+     * estado pendiente ('nuevo_ingresante'), estado actual 'completada' y conformidad 'CONFORME'.
+     */
+    public function entrevistasElegiblesContinuidad(int $anoPostula)
+    {
+        return EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
+            ->where('estado', 'nuevo_ingresante')
+            ->where('estado_entrevista', 'completada')
+            ->where('resultado_conformidad', 'CONFORME')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Matricula en lote a todos los postulantes CONFORME y con entrevista Completada
+     * con continuidad resuelta para el año indicado, avanzándolos de grado en su misma sección (ej. 1° B -> 2° B).
      *
      * @throws \Exception
      */
@@ -925,11 +939,7 @@ class EntrevistaImportService
             throw new \Exception("La opción de matricular está bloqueada para el año de continuidad {$anoPostula}. Para habilitar la matrícula, deben estar cerrados los 4 bimestres del año lectivo {$anoStr} en el sistema (Actualmente: {$estadoMatricula['bimestresCerrados']}/4 cerrados).");
         }
 
-        $entrevistas = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
-            ->where('estado', 'nuevo_ingresante')
-            ->where('resultado_conformidad', 'CONFORME')
-            ->orderBy('id')
-            ->get();
+        $entrevistas = $this->entrevistasElegiblesContinuidad($anoPostula);
 
         $continuidadMap = $this->resolverContinuidadEntrevistas($entrevistas);
         $matriculados = 0;

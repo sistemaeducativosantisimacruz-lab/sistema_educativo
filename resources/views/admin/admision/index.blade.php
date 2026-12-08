@@ -203,13 +203,13 @@
         },
         confirmarMatricularContinuidadMasivo(anoPostula, cantidad) {
             Swal.fire({
-                title: `¿Matricular ${cantidad} estudiante(s) de continuidad (${anoPostula})?`,
-                html: `<p class='text-sm text-gray-600'>Cada postulante <strong>CONFORME</strong> con matrícula previa será promovido al grado que le corresponde en ${anoPostula} conservando automáticamente <strong>su misma sección</strong> (ej. 1° B → 2° B).</p><p class='text-xs text-indigo-700 mt-2 font-medium'>Los postulantes nuevos externos o sin conformidad seguirán disponibles para asignación manual.</p>`,
+                title: `¿Matricular masivamente a ${cantidad} estudiante(s) (${anoPostula})?`,
+                html: `<p class='text-sm text-gray-600'>Solo se matricularán los postulantes con conformidad <strong>CONFORME</strong> y estado actual <strong>Completada</strong> que cuenten con matrícula previa, promoviéndolos al grado que les corresponde en ${anoPostula} y manteniéndolos en <strong>su misma sección</strong> (ej. todos los de 1° B pasan a 2° B).</p><p class='text-xs text-indigo-700 mt-2 font-medium'>Borradores En Progreso, NO CONFORME o alumnos nuevos externos seguirán pendientes para gestión manual.</p>`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonColor: '#059669',
                 cancelButtonColor: '#4b5563',
-                confirmButtonText: 'Sí, matricular continuidad',
+                confirmButtonText: 'Sí, matricular masivamente',
                 cancelButtonText: 'Cancelar'
             }).then((result) => {
                 if (result.isConfirmed) {
@@ -435,19 +435,30 @@
                 @php
                     $puedeMatricularVista = $puedeMatricular || ($anoActivo && (int) $anoPostula <= (int) $anoActivo->anio);
                 @endphp
-                @if($totalContinuidadElegible > 0 && $puedeMatricularVista)
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                        <div class="text-xs text-emerald-950">
-                            <span class="font-bold text-sm block text-emerald-900">Pase Automático de Misma Sección ({{ $anoPostula }})</span>
-                            Hay <strong>{{ $totalContinuidadElegible }}</strong> postulante(s) CONFORME con matrícula previa listos para avanzar de grado manteniendo su misma sección.
+                @if($totalContinuidadElegible > 0)
+                    <div class="p-4 {{ $puedeMatricularVista ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-gray-50 border-gray-200 text-gray-800' }} border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+                        <div class="text-xs">
+                            <span class="font-bold text-sm block {{ $puedeMatricularVista ? 'text-emerald-900' : 'text-gray-900' }}">Matrícula Masiva por Continuidad — Misma Sección ({{ $anoPostula }})</span>
+                            Hay <strong>{{ $totalContinuidadElegible }}</strong> postulante(s) con conformidad <strong>CONFORME</strong> y estado <strong>Completada</strong> listos para avanzar de grado conservando su misma sección (ej. 1° B → 2° B).
                         </div>
-                        <button type="button" @click="confirmarMatricularContinuidadMasivo({{ (int) $anoPostula }}, {{ $totalContinuidadElegible }})"
-                                class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 shadow-sm transition shrink-0">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
-                            </svg>
-                            Matricular Continuidad en Lote ({{ $totalContinuidadElegible }})
-                        </button>
+                        @if($puedeMatricularVista)
+                            <button type="button" @click="confirmarMatricularContinuidadMasivo({{ (int) $anoPostula }}, {{ $totalContinuidadElegible }})"
+                                    class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 shadow-sm transition shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                </svg>
+                                Matricular Masivamente ({{ $totalContinuidadElegible }})
+                            </button>
+                        @else
+                            <button type="button" @click="mostrarAvisoMatriculaBloqueada({ ano_lectivo_postula: {{ (int) $anoPostula }} })"
+                                    class="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 border border-gray-300 text-gray-600 rounded-lg text-xs font-semibold hover:bg-gray-200 shadow-sm transition shrink-0"
+                                    title="Matrícula masiva bloqueada: requiere cerrar los 4 bimestres del año lectivo activo">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                                </svg>
+                                Matricular Masivamente ({{ $totalContinuidadElegible }})
+                            </button>
+                        @endif
                     </div>
                 @elseif($totalContinuidadSinEstructura > 0)
                     <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-indigo-950">

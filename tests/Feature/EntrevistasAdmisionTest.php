@@ -1750,11 +1750,68 @@ class EntrevistasAdmisionTest extends TestCase
             'estado' => 'nuevo_ingresante',
         ]);
 
-        // 1. La vista Admisión 2028 debe mostrar el pase 1° Primaria B → 2° Primaria B y el botón en lote (2)
+        // Borrador en progreso (CONFORME pero no Completada) y NO CONFORME (Completada pero no CONFORME) -> deben ser excluidos del masivo
+        $estBorrador = Estudiante::create([
+            'dni' => '70112255',
+            'nombres' => 'LUCAS',
+            'apellido_paterno' => 'BORRADOR',
+            'fecha_nacimiento' => '2019-07-01',
+            'sexo' => 'M',
+            'nivel' => 'primaria',
+            'estado' => 'matriculado',
+        ]);
+        Matricula::create([
+            'estudiante_id' => $estBorrador->id,
+            'grado_seccion_id' => $gs1B2027->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+        $entBorrador = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '70112255',
+            'estudiante_nombres' => 'LUCAS',
+            'estudiante_apellido_paterno' => 'BORRADOR',
+            'estudiante_sexo' => 'M',
+            'estado_entrevista' => 'en_progreso',
+            'resultado_conformidad' => 'CONFORME',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        $estNoConforme = Estudiante::create([
+            'dni' => '70112266',
+            'nombres' => 'MARIA',
+            'apellido_paterno' => 'NOCONFORME',
+            'fecha_nacimiento' => '2019-08-01',
+            'sexo' => 'F',
+            'nivel' => 'primaria',
+            'estado' => 'matriculado',
+        ]);
+        Matricula::create([
+            'estudiante_id' => $estNoConforme->id,
+            'grado_seccion_id' => $gs1B2027->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+        $entNoConforme = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2028,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '70112266',
+            'estudiante_nombres' => 'MARIA',
+            'estudiante_apellido_paterno' => 'NOCONFORME',
+            'estudiante_sexo' => 'F',
+            'estado_entrevista' => 'completada',
+            'resultado_conformidad' => 'NO CONFORME',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        // 1. La vista Admisión 2028 debe mostrar el pase 1° Primaria B → 2° Primaria B y contar solo los 2 CONFORME + Completada
         $vista = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['ano_postula' => 2028]));
         $vista->assertStatus(200);
         $vista->assertSee('Pase: 1° Primaria B → 2° Primaria B', false);
-        $vista->assertSee('Matricular Continuidad en Lote (2)', false);
+        $vista->assertSee('Matricular Masivamente (2)', false);
 
         // 2. Matricular individualmente sin especificar sección: debe asignarlo automáticamente a 2° B (2028)
         $indResp = $this->actingAs($this->adminUser)->post(route('admin.admision.matricular', $entInd), []);
@@ -1765,7 +1822,7 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertEquals($gs2B2028->id, $entIndFresh->grado_seccion_asignada_id);
         $this->assertTrue(Matricula::where('estudiante_id', $est1->id)->where('ano_lectivo_id', $ano2028->id)->where('grado_seccion_id', $gs2B2028->id)->exists());
 
-        // 3. Matricular en lote el restante de continuidad: Diego pasa a 2° B (2028), Externo queda pendiente
+        // 3. Matricular masivamente el restante elegible: Diego pasa a 2° B (2028); Borrador, NO CONFORME y Externo NO se matriculan
         $loteResp = $this->actingAs($this->adminUser)->post(route('admin.admision.matricular-continuidad'), [
             'ano_postula' => 2028,
         ]);
@@ -1777,7 +1834,8 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertEquals($gs2B2028->id, $entLoteFresh->grado_seccion_asignada_id);
         $this->assertTrue(Matricula::where('estudiante_id', $est2->id)->where('ano_lectivo_id', $ano2028->id)->where('grado_seccion_id', $gs2B2028->id)->exists());
 
-        // El externo sin matrícula previa sigue pendiente para asignación manual
+        $this->assertEquals('nuevo_ingresante', $entBorrador->fresh()->estado);
+        $this->assertEquals('nuevo_ingresante', $entNoConforme->fresh()->estado);
         $this->assertEquals('nuevo_ingresante', $entExterno->fresh()->estado);
     }
 }
