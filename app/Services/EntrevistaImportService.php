@@ -1034,7 +1034,7 @@ class EntrevistaImportService
             'ano_lectivo_postula' => $anoPostula,
             'nivel' => $nivel,
             'grado_postula' => $gradoPostula,
-            'estudiante_dni' => $dniEstudiante ?: ($entrevistaId ? null : 'BORRADOR-' . time()),
+            'estudiante_dni' => $dniEstudiante ?: ($entrevistaId ? null : 'BORRADOR-' . bin2hex(random_bytes(3))),
             'estudiante_nombres' => mb_strtoupper($nombres),
             'estudiante_apellido_paterno' => mb_strtoupper($paterno),
             'estudiante_apellido_materno' => mb_strtoupper($materno),

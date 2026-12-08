@@ -1460,4 +1460,33 @@ class EntrevistasAdmisionTest extends TestCase
             $respDoc->assertSee('79112233');
         }
     }
+
+    public function test_dos_docentes_entrevistadores_pueden_autoguardar_borrador_sin_dni_de_hasta_15_caracteres(): void
+    {
+        $r1 = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), [
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_nombres' => 'Postulante Uno',
+        ]);
+        $r2 = $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.guardar-en-linea'), [
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grado_postula' => '1° Secundaria',
+            'estudiante_nombres' => 'Postulante Dos',
+        ]);
+
+        $r1->assertStatus(200)->assertJson(['success' => true]);
+        $r2->assertStatus(200)->assertJson(['success' => true]);
+
+        $e1 = EntrevistaAdmision::findOrFail($r1->json('entrevista_id'));
+        $e2 = EntrevistaAdmision::findOrFail($r2->json('entrevista_id'));
+
+        $this->assertNotEquals($e1->id, $e2->id);
+        $this->assertStringStartsWith('BORRADOR-', $e1->estudiante_dni);
+        $this->assertStringStartsWith('BORRADOR-', $e2->estudiante_dni);
+        $this->assertLessThanOrEqual(15, strlen($e1->estudiante_dni));
+        $this->assertLessThanOrEqual(15, strlen($e2->estudiante_dni));
+        $this->assertNotEquals($e1->estudiante_dni, $e2->estudiante_dni);
+    }
 }
