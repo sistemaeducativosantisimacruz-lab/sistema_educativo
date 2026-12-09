@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AnoLectivo;
 use App\Models\Bimestre;
+use App\Services\EstudianteService;
 use App\Services\GradoSeccionService;
 use Illuminate\Http\Request;
 
@@ -45,7 +46,7 @@ class AnoLectivoController extends Controller
         return redirect()->route('admin.anos-lectivos.index')->with('success', $msg);
     }
 
-    public function activar(Request $request, AnoLectivo $anoLectivo, GradoSeccionService $gradoSeccionService)
+    public function activar(Request $request, AnoLectivo $anoLectivo, GradoSeccionService $gradoSeccionService, EstudianteService $estudianteService)
     {
         // 1. Obtener el año activo actual si existe
         $anoActivo = AnoLectivo::where('activo', true)->first();
@@ -72,6 +73,12 @@ class AnoLectivoController extends Controller
             $creadas = $gradoSeccionService->replicarSeccionesParaNuevoAno($anoLectivo, $anoActivo);
         }
 
+        // Al pasar a un nuevo año lectivo posterior, los estudiantes de 5to Secundaria del año que cierra pasan a Egresados
+        $egresados = 0;
+        if ($anoActivo && $anoLectivo->anio > $anoActivo->anio) {
+            $egresados = $estudianteService->egresarQuintoSecundaria($anoActivo);
+        }
+
         // 3. Activar el nuevo año y desactivar los otros
         AnoLectivo::where('id', '!=', $anoLectivo->id)->update(['activo' => false]);
         $anoLectivo->update(['activo' => true]);
@@ -79,6 +86,9 @@ class AnoLectivoController extends Controller
         $msg = "Año lectivo {$anoLectivo->anio} activado correctamente como periodo activo de trabajo.";
         if ($creadas > 0) {
             $msg .= " Se copiaron {$creadas} grados y secciones del año anterior (sin docentes, tutores ni co-tutores).";
+        }
+        if ($egresados > 0) {
+            $msg .= " Se marcó como egresados a {$egresados} estudiante(s) que culminaron 5to de Secundaria.";
         }
 
         return redirect()->route('admin.anos-lectivos.index')->with('success', $msg);

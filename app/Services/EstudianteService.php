@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Apoderado;
 use App\Models\Estudiante;
+use App\Models\Grado;
 use App\Models\Matricula;
 use App\Models\AnoLectivo;
+use App\Models\MovimientoMatricula;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -107,6 +109,60 @@ class EstudianteService
             }
 
             return $estudiante;
+        });
+    }
+
+    /**
+     * Marca automáticamente como 'egresado' a los estudiantes no retirados que cursaron
+     * el último grado de Secundaria (5to Secundaria) en el año lectivo indicado.
+     */
+    public function egresarQuintoSecundaria(AnoLectivo $anoEgreso, ?int $userId = null): int
+    {
+        $ultimoGradoSecundaria = Grado::where('nivel', 'secundaria')
+            ->orderByDesc('orden')
+            ->first();
+
+        if (!$ultimoGradoSecundaria) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($anoEgreso, $ultimoGradoSecundaria, $userId) {
+            $matriculas = Matricula::with('estudiante')
+                ->where('ano_lectivo_id', $anoEgreso->id)
+                ->whereHas('gradoSeccion', fn ($q) => $q->where('grado_id', $ultimoGradoSecundaria->id))
+                ->whereIn('estado', ['matriculado', 'promovido'])
+                ->get();
+
+            $egresados = 0;
+            foreach ($matriculas as $matricula) {
+                $tieneMatriculaPosteriorActiva = Matricula::where('estudiante_id', $matricula->estudiante_id)
+                    ->whereHas('anoLectivo', fn ($q) => $q->where('anio', '>', $anoEgreso->anio))
+                    ->whereIn('estado', ['matriculado', 'promovido'])
+                    ->exists();
+
+                if ($tieneMatriculaPosteriorActiva) {
+                    continue;
+                }
+
+                $matricula->update(['estado' => 'egresado']);
+
+                if ($matricula->estudiante && $matricula->estudiante->estado !== 'retirado') {
+                    $matricula->estudiante->update(['estado' => 'egresado']);
+                }
+
+                MovimientoMatricula::create([
+                    'matricula_id' => $matricula->id,
+                    'tipo_movimiento' => 'egreso',
+                    'fecha_movimiento' => now()->toDateString(),
+                    'motivo' => "Egreso automático de {$ultimoGradoSecundaria->nombre} ({$anoEgreso->anio})",
+                    'observaciones' => 'Culminación de estudios secundarios al cierre/transición de año lectivo.',
+                    'user_id' => $userId ?? auth()->id(),
+                ]);
+
+                $egresados++;
+            }
+
+            return $egresados;
         });
     }
 }

@@ -10,6 +10,7 @@ use App\Models\Estudiante;
 use App\Models\Grado;
 use App\Models\GradoSeccion;
 use App\Models\Matricula;
+use App\Models\MovimientoMatricula;
 use App\Models\Role;
 use App\Models\User;
 use Carbon\Carbon;
@@ -676,7 +677,10 @@ class EntrevistaImportService
                 ]
             );
 
-            // 2. Crear o actualizar el registro en Estudiante
+            // 2. Crear o actualizar el registro en Estudiante (si estaba retirado, vuelve a estar activo/matriculado)
+            $estudianteExistente = Estudiante::where('dni', $dni)->first();
+            $estPrevioRetirado = ($estudianteExistente && $estudianteExistente->estado === 'retirado');
+
             $estudiante = Estudiante::updateOrCreate(
                 ['dni' => $dni],
                 [
@@ -745,7 +749,12 @@ class EntrevistaImportService
                 );
             }
 
-            // 4. Crear la Matrícula oficial en la sección
+            // 4. Crear o reactivar la Matrícula oficial en la sección
+            $matriculaExistente = Matricula::where('estudiante_id', $estudiante->id)
+                ->where('ano_lectivo_id', $anoLectivoId)
+                ->first();
+            $matPreviaRetirada = ($matriculaExistente && $matriculaExistente->estado === 'retirado');
+
             $matricula = Matricula::updateOrCreate(
                 [
                     'estudiante_id' => $estudiante->id,
@@ -755,8 +764,22 @@ class EntrevistaImportService
                     'grado_seccion_id' => $gradoSeccion->id,
                     'estado' => 'matriculado',
                     'tipo_matricula' => 'Regular',
+                    'fecha_baja' => null,
+                    'motivo_baja' => null,
+                    'observaciones_baja' => null,
                 ]
             );
+
+            if ($estPrevioRetirado || $matPreviaRetirada) {
+                MovimientoMatricula::create([
+                    'matricula_id' => $matricula->id,
+                    'tipo_movimiento' => 'reincorporacion',
+                    'fecha_movimiento' => now()->toDateString(),
+                    'motivo' => 'Reincorporación vía Admisión',
+                    'observaciones' => "Reingreso tras entrevista para {$gradoSeccion->grado->nombre} {$gradoSeccion->seccion->nombre}.",
+                    'user_id' => auth()->id(),
+                ]);
+            }
 
             // 5. Actualizar el estado de la ficha de entrevista
             $entrevista->update([
@@ -859,7 +882,10 @@ class EntrevistaImportService
 
             $anoTargetNum = (int) $entrevista->ano_lectivo_postula;
             $ultimaMatricula = $estudiante->matriculas->first(function ($m) use ($anoTargetNum) {
-                return $m->gradoSeccion && $m->anoLectivo && (int) $m->anoLectivo->anio < $anoTargetNum;
+                return $m->gradoSeccion
+                    && $m->anoLectivo
+                    && (int) $m->anoLectivo->anio < $anoTargetNum
+                    && !in_array($m->estado, ['retirado', 'egresado'], true);
             });
 
             if (!$ultimaMatricula) {
@@ -956,9 +982,16 @@ class EntrevistaImportService
             $matriculados++;
         }
 
+        // Al promover al siguiente año lectivo, los alumnos de 5to Secundaria del año activo actual pasan a Egresados
+        $egresados = 0;
+        if ($estadoMatricula['anoActivo'] && $anoPostula > (int) $estadoMatricula['anoActivo']->anio) {
+            $egresados = app(EstudianteService::class)->egresarQuintoSecundaria($estadoMatricula['anoActivo']);
+        }
+
         return [
             'matriculados' => $matriculados,
             'omitidos' => $omitidos,
+            'egresados' => $egresados,
         ];
     }
 

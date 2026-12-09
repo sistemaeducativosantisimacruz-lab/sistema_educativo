@@ -25,12 +25,15 @@ class EstudianteController extends Controller
         $anoActivo      = AnoLectivo::where('activo', true)->first();
         $gradoSecciones = collect();
         $matriculas     = collect();
+        $estadoFiltro   = $request->get('estado');
 
         if ($anoActivo) {
             $gradoSecciones = GradoSeccion::with(['grado', 'seccion'])
                 ->where('ano_lectivo_id', $anoActivo->id)
                 ->get();
+        }
 
+        if ($anoActivo || in_array($estadoFiltro, ['egresado', 'retirado'], true)) {
             $query = Matricula::select('matriculas.*')
                 ->join('estudiantes', 'matriculas.estudiante_id', '=', 'estudiantes.id')
                 ->with([
@@ -39,13 +42,31 @@ class EstudianteController extends Controller
                     'estudiante.madre',
                     'gradoSeccion.grado',
                     'gradoSeccion.seccion',
+                    'anoLectivo',
                 ])
-                ->where('matriculas.ano_lectivo_id', $anoActivo->id)
+                ->whereNull('estudiantes.deleted_at');
+
+            if ($estadoFiltro === 'egresado') {
+                $query->where('matriculas.estado', 'egresado')
+                    ->orderByDesc('matriculas.ano_lectivo_id');
+            } elseif ($estadoFiltro === 'retirado') {
+                $query->where('matriculas.estado', 'retirado')
+                    ->where('estudiantes.estado', 'retirado')
+                    ->orderByDesc('matriculas.ano_lectivo_id');
+            } else {
+                if ($anoActivo) {
+                    $query->where('matriculas.ano_lectivo_id', $anoActivo->id);
+                }
+                if ($estadoFiltro === 'matriculado') {
+                    $query->where('matriculas.estado', 'matriculado');
+                }
+            }
+
+            $matriculas = $query
                 ->orderBy('estudiantes.apellido_paterno', 'asc')
                 ->orderBy('estudiantes.apellido_materno', 'asc')
-                ->orderBy('estudiantes.nombres', 'asc');
-
-            $matriculas = $query->filter($request->only(['grado_seccion_id', 'nivel', 'grado_id', 'search']))
+                ->orderBy('estudiantes.nombres', 'asc')
+                ->filter($request->only(['grado_seccion_id', 'nivel', 'grado_id', 'search']))
                 ->paginate(20)
                 ->withQueryString();
         }
@@ -53,7 +74,7 @@ class EstudianteController extends Controller
         $grados = Grado::orderBy('orden')->get();
 
         return view('admin.estudiantes.index', compact(
-            'matriculas', 'gradoSecciones', 'anoActivo', 'grados'
+            'matriculas', 'gradoSecciones', 'anoActivo', 'grados', 'estadoFiltro'
         ));
     }
 

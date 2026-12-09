@@ -491,11 +491,14 @@ class AdmisionController extends Controller
         try {
             $res = $service->matricularContinuidadMasivo((int) $request->ano_postula);
 
-            if ($res['matriculados'] === 0) {
-                return back()->with('info', 'No se encontraron postulantes CONFORME pendientes con continuidad de sección lista para matricular.');
+            if ($res['matriculados'] === 0 && ($res['egresados'] ?? 0) === 0) {
+                return back()->with('info', 'No se encontraron postulantes CONFORME y Completada pendientes con continuidad de sección lista para matricular.');
             }
 
-            $msg = "Matrícula de continuidad completada: {$res['matriculados']} estudiante(s) promovido(s) de grado conservando su misma sección.";
+            $msg = "Matrícula masiva completada: {$res['matriculados']} estudiante(s) promovido(s) de grado conservando su misma sección.";
+            if (($res['egresados'] ?? 0) > 0) {
+                $msg .= " Además, {$res['egresados']} estudiante(s) de 5to de Secundaria pasaron automáticamente a estado Egresado.";
+            }
             if ($res['omitidos'] > 0) {
                 $msg .= " ({$res['omitidos']} postulante(s) externos o sin estructura de sección quedaron pendientes para asignación manual).";
             }

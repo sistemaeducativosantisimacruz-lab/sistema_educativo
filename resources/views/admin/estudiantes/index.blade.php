@@ -119,13 +119,23 @@
                     }
                 }">
                     <form action="{{ route('admin.estudiantes.index') }}" method="GET">
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                             <!-- Búsqueda por nombre o DNI -->
                             <div>
                                 <label for="search" class="block text-xs font-bold text-gray-600 uppercase mb-1">Nombre o DNI</label>
                                 <input type="text" name="search" id="search" value="{{ request('search') }}"
                                     placeholder="Nombres y apellidos, apellidos y nombres o DNI..."
                                     class="block w-full rounded-md border-gray-300 shadow-sm text-sm focus:ring-yellow-500 focus:border-yellow-500">
+                            </div>
+                            <!-- Filtro por estado -->
+                            <div>
+                                <label for="f_estado" class="block text-xs font-bold text-gray-600 uppercase mb-1">Estado</label>
+                                <select name="estado" id="f_estado" class="block w-full rounded-md border-gray-300 shadow-sm text-sm">
+                                    <option value="" {{ empty($estadoFiltro) ? 'selected' : '' }}>Año Activo (Todos)</option>
+                                    <option value="matriculado" {{ $estadoFiltro === 'matriculado' ? 'selected' : '' }}>Matriculados</option>
+                                    <option value="retirado" {{ $estadoFiltro === 'retirado' ? 'selected' : '' }}>Retirados</option>
+                                    <option value="egresado" {{ $estadoFiltro === 'egresado' ? 'selected' : '' }}>Egresados (5to Sec.)</option>
+                                </select>
                             </div>
                             <!-- Filtro por nivel educativo -->
                             <div>
@@ -172,13 +182,13 @@
             <!-- Tabla -->
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg border border-gray-200">
                 <div class="p-0 text-gray-900">
-                    @if(!$anoActivo)
+                    @if(!$anoActivo && !in_array($estadoFiltro ?? '', ['egresado', 'retirado'], true))
                         <div class="text-center py-10 bg-red-50 text-red-700 font-bold">
                             No hay un año lectivo activo.
                         </div>
                     @elseif($matriculas->isEmpty())
                         <div class="text-center py-12 text-gray-500 bg-gray-50">
-                            No se encontraron estudiantes matriculados.
+                            No se encontraron estudiantes para los filtros seleccionados.
                         </div>
                     @else
                         <div id="students-table-container" class="overflow-x-auto overflow-y-auto max-h-[70vh]">
@@ -209,17 +219,26 @@
                                                 </div>
                                                 <div class="text-xs text-gray-400 md:hidden mt-0.5">
                                                     {{ $matricula->gradoSeccion->grado->nombre }} - {{ $matricula->gradoSeccion->seccion->nombre }}
+                                                    @if(!$anoActivo || $matricula->ano_lectivo_id !== $anoActivo->id)
+                                                        ({{ $matricula->anoLectivo?->anio }})
+                                                    @endif
                                                 </div>
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 hidden md:table-cell">
                                                 {{ $matricula->gradoSeccion->grado->nombre }} - {{ $matricula->gradoSeccion->seccion->nombre }}
+                                                @if(!$anoActivo || $matricula->ano_lectivo_id !== $anoActivo->id)
+                                                    <span class="text-xs font-semibold text-gray-400">({{ $matricula->anoLectivo?->anio }})</span>
+                                                @endif
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm">
                                                 <span class="px-3 py-1 inline-flex text-xs leading-5 font-bold rounded-full 
                                                     {{ $matricula->estado === 'matriculado' ? 'bg-blue-100 text-blue-800' : 
                                                       ($matricula->estado === 'promovido' ? 'bg-green-100 text-green-800' : 
-                                                      ($matricula->estado === 'retirado' ? 'bg-gray-200 text-gray-700' : 'bg-red-100 text-red-800')) }}">
-                                                    @if($matricula->estado === 'retirado' && $matricula->motivo_baja)
+                                                      ($matricula->estado === 'egresado' ? 'bg-purple-100 text-purple-800 border border-purple-200' :
+                                                      ($matricula->estado === 'retirado' ? 'bg-gray-200 text-gray-700' : 'bg-red-100 text-red-800'))) }}">
+                                                    @if($matricula->estado === 'egresado')
+                                                        Egresado ({{ $matricula->anoLectivo?->anio }})
+                                                    @elseif($matricula->estado === 'retirado' && $matricula->motivo_baja)
                                                         {{ mb_strtoupper($matricula->motivo_baja) }}
                                                     @else
                                                         {{ ucfirst($matricula->estado) }}
@@ -280,11 +299,19 @@
                                                         'fecha_baja' => $matricula->fecha_baja ? \Carbon\Carbon::parse($matricula->fecha_baja)->format('d/m/Y') : '',
                                                         'observaciones_baja' => $matricula->observaciones_baja,
                                                     ]) }})" class="text-gray-600 hover:text-gray-900 font-bold">Detalles de Baja</button>
+                                                    @if($anoActivo && $matricula->ano_lectivo_id === $anoActivo->id)
+                                                        |
+                                                        <button type="button" onclick="openRawReincorporarModal({{ json_encode([
+                                                            'estudiante_id' => $matricula->estudiante->id,
+                                                            'nombre' => $matricula->estudiante->nombres . ' ' . $matricula->estudiante->apellido_paterno,
+                                                        ]) }})" class="text-green-600 hover:text-green-900 font-bold">Reincorporar</button>
+                                                    @else
+                                                        |
+                                                        <a href="{{ route('admin.admision.create') }}" class="text-emerald-700 hover:text-emerald-900 font-bold">Reingreso (Admisión)</a>
+                                                    @endif
+                                                @elseif($matricula->estado === 'egresado')
                                                     |
-                                                    <button type="button" onclick="openRawReincorporarModal({{ json_encode([
-                                                        'estudiante_id' => $matricula->estudiante->id,
-                                                        'nombre' => $matricula->estudiante->nombres . ' ' . $matricula->estudiante->apellido_paterno,
-                                                    ]) }})" class="text-green-600 hover:text-green-900 font-bold">Reincorporar</button>
+                                                    <span class="text-xs font-bold text-purple-700">Egresado {{ $matricula->anoLectivo?->anio }}</span>
                                                 @endif
                                                 @else
                                                     @if($matricula->estado === 'retirado')

@@ -11,6 +11,7 @@ use App\Models\Estudiante;
 use App\Models\Grado;
 use App\Models\GradoSeccion;
 use App\Models\Matricula;
+use App\Models\MovimientoMatricula;
 use App\Models\Role;
 use App\Models\Seccion;
 use App\Models\User;
@@ -151,6 +152,17 @@ class EntrevistasAdmisionTest extends TestCase
             $table->date('fecha_baja')->nullable();
             $table->string('motivo_baja')->nullable();
             $table->text('observaciones_baja')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('movimiento_matriculas', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('matricula_id');
+            $table->string('tipo_movimiento', 30);
+            $table->date('fecha_movimiento');
+            $table->string('motivo')->nullable();
+            $table->text('observaciones')->nullable();
+            $table->foreignId('user_id')->nullable();
             $table->timestamps();
         });
 
@@ -1837,5 +1849,158 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertEquals('nuevo_ingresante', $entBorrador->fresh()->estado);
         $this->assertEquals('nuevo_ingresante', $entNoConforme->fresh()->estado);
         $this->assertEquals('nuevo_ingresante', $entExterno->fresh()->estado);
+    }
+
+    public function test_estudiantes_quinto_secundaria_pasan_a_egresados_sin_mezclarse_con_retirados(): void
+    {
+        $grado5Sec = Grado::create(['nombre' => '5to Secundaria', 'nivel' => 'secundaria', 'orden' => 11]);
+        $seccionA = Seccion::first();
+        $gs5A2027 = GradoSeccion::create([
+            'grado_id' => $grado5Sec->id,
+            'seccion_id' => $seccionA->id,
+            'ano_lectivo_id' => $this->anoLectivo->id, // 2027
+            'activo' => true,
+        ]);
+
+        // Estudiante que culmina 5to Secundaria
+        $estGraduado = Estudiante::create([
+            'dni' => '70551122',
+            'nombres' => 'CAMILA',
+            'apellido_paterno' => 'EGRESADA',
+            'fecha_nacimiento' => '2010-03-10',
+            'sexo' => 'F',
+            'nivel' => 'secundaria',
+            'estado' => 'matriculado',
+        ]);
+        $matGraduado = Matricula::create([
+            'estudiante_id' => $estGraduado->id,
+            'grado_seccion_id' => $gs5A2027->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+
+        // Estudiante que se retiró de 5to Secundaria (NO debe pasar a egresado)
+        $estRetirado = Estudiante::create([
+            'dni' => '70551133',
+            'nombres' => 'JORGE',
+            'apellido_paterno' => 'RETIRADO',
+            'fecha_nacimiento' => '2010-05-12',
+            'sexo' => 'M',
+            'nivel' => 'secundaria',
+            'estado' => 'retirado',
+        ]);
+        $matRetirado = Matricula::create([
+            'estudiante_id' => $estRetirado->id,
+            'grado_seccion_id' => $gs5A2027->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'retirado',
+            'motivo_baja' => 'Traslado',
+            'fecha_baja' => '2027-07-01',
+        ]);
+
+        // Registrar y activar Año Lectivo 2028 (bimestres de 2027 ya están cerrados)
+        $this->actingAs($this->adminUser)->post(route('admin.anos-lectivos.store'), ['anio' => 2028]);
+        $ano2028 = AnoLectivo::where('anio', 2028)->firstOrFail();
+
+        $activarResp = $this->actingAs($this->adminUser)->post(route('admin.anos-lectivos.activar', $ano2028));
+        $activarResp->assertRedirect(route('admin.anos-lectivos.index'));
+        $activarResp->assertSessionHas('success');
+
+        $this->assertEquals('egresado', $estGraduado->fresh()->estado);
+        $this->assertEquals('egresado', $matGraduado->fresh()->estado);
+        $this->assertTrue(MovimientoMatricula::where('matricula_id', $matGraduado->id)->where('tipo_movimiento', 'egreso')->exists());
+
+        // El retirado conserva su estado 'retirado'
+        $this->assertEquals('retirado', $estRetirado->fresh()->estado);
+        $this->assertEquals('retirado', $matRetirado->fresh()->estado);
+
+        // El filtro 'egresado' muestra solo a Camila (2027) aun con 2028 activo; 'retirado' muestra solo a Jorge
+        $vistaEgresados = $this->actingAs($this->adminUser)->get(route('admin.estudiantes.index', ['estado' => 'egresado']));
+        $vistaEgresados->assertStatus(200);
+        $vistaEgresados->assertSee('EGRESADA');
+        $vistaEgresados->assertSee('Egresado (2027)');
+        $vistaEgresados->assertDontSee('RETIRADO');
+
+        $vistaRetirados = $this->actingAs($this->adminUser)->get(route('admin.estudiantes.index', ['estado' => 'retirado']));
+        $vistaRetirados->assertStatus(200);
+        $vistaRetirados->assertSee('RETIRADO');
+        $vistaRetirados->assertSee('TRASLADO');
+        $vistaRetirados->assertDontSee('EGRESADA');
+    }
+
+    public function test_estudiante_retirado_que_regresa_por_admision_se_reactiva_al_matricularse(): void
+    {
+        $grado1Sec = Grado::create(['nombre' => '1° Secundaria', 'nivel' => 'secundaria', 'orden' => 7]);
+        $seccionA = Seccion::first();
+        $gs1SecA = GradoSeccion::create([
+            'grado_id' => $grado1Sec->id,
+            'seccion_id' => $seccionA->id,
+            'ano_lectivo_id' => $this->anoLectivo->id, // 2027
+            'activo' => true,
+        ]);
+
+        // Estudiante retirado previamente en un año anterior (ej. 2025)
+        $ano2025 = AnoLectivo::create(['anio' => 2025, 'activo' => false]);
+        $gsPrevio = GradoSeccion::create([
+            'grado_id' => $grado1Sec->id,
+            'seccion_id' => $seccionA->id,
+            'ano_lectivo_id' => $ano2025->id,
+            'activo' => true,
+        ]);
+
+        $est = Estudiante::create([
+            'dni' => '70667788',
+            'nombres' => 'ANDRES',
+            'apellido_paterno' => 'REINGRESO',
+            'apellido_materno' => 'PAZ',
+            'fecha_nacimiento' => '2014-05-20',
+            'sexo' => 'M',
+            'nivel' => 'secundaria',
+            'estado' => 'retirado',
+        ]);
+        Matricula::create([
+            'estudiante_id' => $est->id,
+            'grado_seccion_id' => $gsPrevio->id,
+            'ano_lectivo_id' => $ano2025->id,
+            'estado' => 'retirado',
+            'motivo_baja' => 'Traslado',
+            'fecha_baja' => '2025-06-15',
+        ]);
+
+        // Regresa en 2027 mediante entrevista en Admisión
+        $entrevista = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'secundaria',
+            'grado_postula' => '1° Secundaria',
+            'estudiante_dni' => '70667788',
+            'estudiante_nombres' => 'ANDRES',
+            'estudiante_apellido_paterno' => 'REINGRESO',
+            'estudiante_apellido_materno' => 'PAZ',
+            'estudiante_sexo' => 'M',
+            'estado_entrevista' => 'completada',
+            'resultado_conformidad' => 'CONFORME',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        $resp = $this->actingAs($this->adminUser)->post(route('admin.admision.matricular', $entrevista), [
+            'grado_seccion_id' => $gs1SecA->id,
+        ]);
+        $resp->assertRedirect();
+        $resp->assertSessionHas('success');
+
+        // Debe volver a estar activo/matriculado en BD y registrarse su reincorporación
+        $this->assertEquals('matriculado', $est->fresh()->estado);
+        $matNueva = Matricula::where('estudiante_id', $est->id)->where('ano_lectivo_id', $this->anoLectivo->id)->firstOrFail();
+        $this->assertEquals('matriculado', $matNueva->estado);
+        $this->assertTrue(MovimientoMatricula::where('matricula_id', $matNueva->id)->where('tipo_movimiento', 'reincorporacion')->exists());
+
+        // Ya no aparece en la lista de retirados sino en matriculados
+        $vistaRet = $this->actingAs($this->adminUser)->get(route('admin.estudiantes.index', ['estado' => 'retirado']));
+        $vistaRet->assertStatus(200);
+        $vistaRet->assertDontSee('70667788');
+
+        $vistaMat = $this->actingAs($this->adminUser)->get(route('admin.estudiantes.index', ['estado' => 'matriculado']));
+        $vistaMat->assertStatus(200);
+        $vistaMat->assertSee('70667788');
     }
 }
