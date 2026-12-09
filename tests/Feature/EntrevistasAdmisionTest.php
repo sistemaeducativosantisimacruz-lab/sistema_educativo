@@ -2015,5 +2015,7 @@ class EntrevistasAdmisionTest extends TestCase
         $resp->assertSee('campo-faltante', false);
         $resp->assertSee("esCampoFaltante('conformidad')", false);
         $resp->assertSee("esCampoFaltante('estudianteDni')", false);
+        $resp->assertSee(':href="`${backUrl}?ano_postula=${anoLectivo}`"', false);
+        $resp->assertDontSee(':href="`${config.backUrl}', false);
     }
 }

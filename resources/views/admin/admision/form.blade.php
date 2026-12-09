@@ -138,7 +138,8 @@
 
             <!-- BOTONES DE GUARDADO -->
             <div class="flex items-center gap-2">
-                <a :href="`${config.backUrl}?ano_postula=${anoLectivo}`"
+                <a href="{{ $routeBack }}?ano_postula={{ $entrevista->ano_lectivo_postula ?? $anoActual }}"
+                   :href="`${backUrl}?ano_postula=${anoLectivo}`"
                    class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-400 text-black rounded-xl text-xs font-black shadow-sm transition flex items-center gap-1.5"
                    title="Volver a la vista de admisión">
                     <svg class="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1674,6 +1675,7 @@
             entrevistaId: config.entrevistaId,
             anoLectivo: config.anoLectivo,
             nivel: config.nivel,
+            backUrl: config.backUrl,
             mostrarErroresFaltantes: false,
             gradoPostula: config.gradoPostula,
             estudianteDni: config.estudianteDni,
