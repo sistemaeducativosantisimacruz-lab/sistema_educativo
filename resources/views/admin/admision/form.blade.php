@@ -1,4 +1,16 @@
 <x-app-layout>
+    <style>
+        .campo-faltante {
+            border-color: #dc2626 !important;
+            box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.35) !important;
+            background-color: #fef2f2 !important;
+        }
+        .campo-faltante-dark {
+            border-color: #fb7185 !important;
+            box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.45) !important;
+            background-color: rgba(136, 19, 55, 0.45) !important;
+        }
+    </style>
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
@@ -183,6 +195,8 @@
 
                         <div>
                             <select x-model="gradoPostula" @change="triggerAutosave()"
+                                    :class="{ 'campo-faltante': esCampoFaltante('gradoPostula') }"
+                                    :data-faltante="esCampoFaltante('gradoPostula') ? '1' : null"
                                     class="text-xs font-black rounded-xl border-gray-400 text-black focus:border-black focus:ring-black py-1.5">
                                 <template x-if="nivel === 'primaria'">
                                     <optgroup label="Primaria">
@@ -306,6 +320,8 @@
                         </label>
                         <input type="text" x-model="estudianteDni" @input="triggerAutosave()" maxlength="8"
                                placeholder="Ej.: 71234567"
+                               :class="{ 'campo-faltante': esCampoFaltante('estudianteDni') }"
+                               :data-faltante="esCampoFaltante('estudianteDni') ? '1' : null"
                                class="w-full text-xs rounded-xl border-gray-400 focus:border-black focus:ring-black font-mono font-black text-black tracking-wider">
                         <span x-show="estudianteDni.length > 0 && estudianteDni.length < 8" class="text-[10px] text-amber-700 font-bold mt-0.5 block">
                             Debe tener 8 dígitos
@@ -317,7 +333,9 @@
                         <label class="block text-xs font-black text-black uppercase mb-1">
                             Género / Sexo <span class="text-rose-600 font-black">*</span>
                         </label>
-                        <div class="grid grid-cols-2 gap-2">
+                        <div class="grid grid-cols-2 gap-2 rounded-xl transition"
+                             :class="{ 'campo-faltante p-1 border': esCampoFaltante('estudianteSexo') }"
+                             :data-faltante="esCampoFaltante('estudianteSexo') ? '1' : null">
                             <button type="button" @click="setSexo('M')"
                                     :class="estudianteSexo === 'M' ? 'bg-black text-white font-black shadow-md border-black' : 'bg-gray-100 text-black border-gray-300 font-bold hover:bg-gray-200'"
                                     class="py-2 px-2 rounded-xl text-xs border-2 transition flex items-center justify-center gap-1.5">
@@ -338,6 +356,8 @@
                         </label>
                         <input type="text" x-model="estudianteNombres" @input="triggerAutosave()"
                                placeholder="Ej.: Lucía Fernanda"
+                               :class="{ 'campo-faltante': esCampoFaltante('estudianteNombres') }"
+                               :data-faltante="esCampoFaltante('estudianteNombres') ? '1' : null"
                                class="w-full text-xs rounded-xl border-gray-400 focus:border-black focus:ring-black uppercase font-bold text-black">
                     </div>
 
@@ -348,6 +368,8 @@
                         </label>
                         <input type="text" x-model="estudianteApellidoPaterno" @input="triggerAutosave()"
                                placeholder="Ej.: Pérez"
+                               :class="{ 'campo-faltante': esCampoFaltante('estudianteApellidoPaterno') }"
+                               :data-faltante="esCampoFaltante('estudianteApellidoPaterno') ? '1' : null"
                                class="w-full text-xs rounded-xl border-gray-400 focus:border-black focus:ring-black uppercase font-bold text-black">
                     </div>
 
@@ -519,7 +541,8 @@
 
                     <!-- APODERADO -->
                     <div class="p-4 rounded-xl border-2 space-y-3 transition-all"
-                         :class="apoderadoRol !== '' ? 'bg-gray-100 border-black' : 'bg-gray-50 border-gray-300'">
+                         :class="[apoderadoRol !== '' ? 'bg-gray-100 border-black' : 'bg-gray-50 border-gray-300', esCampoFaltante('apoderadoNombres') ? 'campo-faltante' : '']"
+                         :data-faltante="esCampoFaltante('apoderadoNombres') ? '1' : null">
                         <div class="font-black text-xs text-black uppercase flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-300 pb-1.5">
                             <span>Datos del Apoderado</span>
                             <span class="text-[10px] px-2 py-0.5 rounded-full font-black"
@@ -550,7 +573,7 @@
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">Nombres y Apellidos</label>
                             <input type="text" x-model="apoderadoNombres" @input="triggerAutosave()" :readonly="apoderadoRol !== ''" placeholder="Ej.: Rosa Díaz Vega"
-                                   :class="apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white'"
+                                   :class="[apoderadoRol !== '' ? 'bg-gray-200/70 cursor-not-allowed' : 'bg-white', esCampoFaltante('apoderadoNombres') ? 'campo-faltante' : '']"
                                    class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black uppercase font-bold text-black">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
@@ -618,7 +641,9 @@
                     </div>
 
                     <!-- PREGUNTA 19: ¿CON QUIÉN VIVE EL ESTUDIANTE? (CHECKS MULTI-SELECCIÓN) -->
-                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400">
+                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('vive_con') }"
+                         :data-faltante="esCampoFaltante('vive_con') ? '1' : null">
                         <label class="block text-sm font-black text-black mb-1">
                             19. PERSONAS CON QUIENES VIVE EL ESTUDIANTE <span class="text-rose-600 font-black">*</span>
                         </label>
@@ -645,7 +670,9 @@
                     </div>
 
                     <!-- PREGUNTA 20 & TABLA DE HERMANOS EN LA IE (ARMADO DE FAMILIAS) -->
-                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 space-y-3">
+                    <div class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 space-y-3 transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('hermanos_en_ie') || esCampoFaltante('hermanosDatos') }"
+                         :data-faltante="(esCampoFaltante('hermanos_en_ie') || esCampoFaltante('hermanosDatos')) ? '1' : null">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
                                 <label class="block text-sm font-black text-black">
@@ -739,11 +766,15 @@
                     </div>
 
                     <!-- PREGUNTA 23: AXIOLOGÍA INSTITUCIONAL -->
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl border border-gray-300">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl border border-gray-300 transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('acuerdo_comunion') }"
+                         :data-faltante="esCampoFaltante('acuerdo_comunion') ? '1' : null">
                         <div class="text-xs text-black font-bold">
                             <strong class="font-black">23. Axiología de la IE:</strong> La axiología de la institución educativa es promover la <strong class="underline">COMUNIÓN y PARTICIPACIÓN</strong> a la luz del evangelio y de la espiritualidad Agustiniana. ¿Acepta?
                         </div>
-                        <select x-model="respuestas.acuerdo_comunion" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black">
+                        <select x-model="respuestas.acuerdo_comunion" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('acuerdo_comunion') }"
+                                class="text-xs rounded-lg border-gray-400 font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -772,7 +803,10 @@
                     </div>
                     <div>
                         <label class="block text-xs font-black text-black mb-1">26.1 Bautizo celebrado</label>
-                        <select x-model="respuestas.sacramento_bautizo" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
+                        <select x-model="respuestas.sacramento_bautizo" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('sacramento_bautizo') }"
+                                :data-faltante="esCampoFaltante('sacramento_bautizo') ? '1' : null"
+                                class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -781,7 +815,10 @@
 
                     <div>
                         <label class="block text-xs font-black text-black mb-1">26.2 Eucaristía / Primera Comunión</label>
-                        <select x-model="respuestas.sacramento_eucaristia" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
+                        <select x-model="respuestas.sacramento_eucaristia" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('sacramento_eucaristia') }"
+                                :data-faltante="esCampoFaltante('sacramento_eucaristia') ? '1' : null"
+                                class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -791,7 +828,10 @@
                     <!-- SACRAMENTO CONFIRMACIÓN (SOLO SECUNDARIA) -->
                     <div x-show="nivel === 'secundaria'">
                         <label class="block text-xs font-black text-black mb-1">26.3 Sacramento de Confirmación</label>
-                        <select x-model="respuestas.sacramento_confirmacion" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
+                        <select x-model="respuestas.sacramento_confirmacion" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('sacramento_confirmacion') }"
+                                :data-faltante="esCampoFaltante('sacramento_confirmacion') ? '1' : null"
+                                class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -800,7 +840,10 @@
 
                     <div>
                         <label class="block text-xs font-black text-black mb-1">27.1 ¿Considera importante la Eucaristía?</label>
-                        <select x-model="respuestas.eucaristia_importante" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
+                        <select x-model="respuestas.eucaristia_importante" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('eucaristia_importante') }"
+                                :data-faltante="esCampoFaltante('eucaristia_importante') ? '1' : null"
+                                class="w-full text-xs rounded-xl border-gray-400 focus:ring-black font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -850,7 +893,10 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-xs font-black text-black mb-1">28. ¿Padres Casados?</label>
-                        <select x-model="respuestas.padres_casados" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 font-black text-black">
+                        <select x-model="respuestas.padres_casados" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('padres_casados') }"
+                                :data-faltante="esCampoFaltante('padres_casados') ? '1' : null"
+                                class="w-full text-xs rounded-xl border-gray-400 font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -875,7 +921,10 @@
 
                     <div>
                         <label class="block text-xs font-black text-black mb-1">29. ¿Padece alguna enfermedad?</label>
-                        <select x-model="respuestas.enfermedad" @change="triggerAutosave()" class="w-full text-xs rounded-xl border-gray-400 font-black text-black">
+                        <select x-model="respuestas.enfermedad" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('enfermedad') }"
+                                :data-faltante="esCampoFaltante('enfermedad') ? '1' : null"
+                                class="w-full text-xs rounded-xl border-gray-400 font-black text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="No">No</option>
                             <option value="Sí">Sí</option>
@@ -927,13 +976,17 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- HORARIO DE ENTRADA -->
-                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between">
+                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('norma_horario') }"
+                         :data-faltante="esCampoFaltante('norma_horario') ? '1' : null">
                         <span class="text-xs text-black">
                             <strong class="font-black text-black">Horario de entrada:</strong>
                             <span x-show="nivel === 'primaria'">La entrada a la IE es 7:05 am (puerta cierra 7:15 am) y por la tarde Ed. Física/Inglés 2:15 pm a 5:30 pm. (R.M. N.° 613-2026-MINEDU)</span>
                             <span x-show="nivel === 'secundaria'" x-cloak>La entrada de los estudiantes a la IE es a las 6:45 am, la puerta se cerrará a las 6:50 am. (R.M. N.° 613-2026-MINEDU)</span>
                         </span>
-                        <select x-model="respuestas.norma_horario" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
+                        <select x-model="respuestas.norma_horario" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('norma_horario') }"
+                                class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -942,7 +995,8 @@
 
                     <!-- CORTE DE CABELLO ESCOLAR (HABILITADO SOLO PARA MASCULINO) -->
                     <div class="p-3 rounded-xl border-2 transition"
-                         :class="estudianteSexo === 'M' ? 'border-black bg-white' : 'border-gray-200 bg-gray-100 opacity-60'">
+                         :class="[estudianteSexo === 'M' ? 'border-black bg-white' : 'border-gray-200 bg-gray-100 opacity-60', esCampoFaltante('norma_corte_cabello') ? 'campo-faltante' : '']"
+                         :data-faltante="esCampoFaltante('norma_corte_cabello') ? '1' : null">
                         <div class="flex items-center justify-between">
                             <div>
                                 <span class="text-xs font-black text-black">
@@ -956,6 +1010,7 @@
                             </div>
                             <select x-model="respuestas.norma_corte_cabello" @change="triggerAutosave()"
                                     :disabled="estudianteSexo === 'F'"
+                                    :class="{ 'campo-faltante': esCampoFaltante('norma_corte_cabello') }"
                                     class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
                                 <option value="">-- Seleccionar --</option>
                                 <option value="Sí">Sí</option>
@@ -967,7 +1022,8 @@
 
                     <!-- CABELLO TRENZADO (HABILITADO SOLO PARA FEMENINO) -->
                     <div class="p-3 rounded-xl border-2 transition"
-                         :class="estudianteSexo === 'F' ? 'border-black bg-white' : 'border-gray-200 bg-gray-100 opacity-60'">
+                         :class="[estudianteSexo === 'F' ? 'border-black bg-white' : 'border-gray-200 bg-gray-100 opacity-60', esCampoFaltante('norma_cabello_trenzado') ? 'campo-faltante' : '']"
+                         :data-faltante="esCampoFaltante('norma_cabello_trenzado') ? '1' : null">
                         <div class="flex items-center justify-between">
                             <div>
                                 <span class="text-xs font-black text-black">
@@ -981,6 +1037,7 @@
                             </div>
                             <select x-model="respuestas.norma_cabello_trenzado" @change="triggerAutosave()"
                                     :disabled="estudianteSexo === 'M'"
+                                    :class="{ 'campo-faltante': esCampoFaltante('norma_cabello_trenzado') }"
                                     class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
                                 <option value="">-- Seleccionar --</option>
                                 <option value="Sí">Sí</option>
@@ -991,11 +1048,15 @@
                     </div>
 
                     <!-- UNIFORME COMPLETO -->
-                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between">
+                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('norma_uniforme') }"
+                         :data-faltante="esCampoFaltante('norma_uniforme') ? '1' : null">
                         <span class="text-xs text-black">
                             <strong class="font-black text-black">Uso de uniforme completo</strong> según indicación en el RI.
                         </span>
-                        <select x-model="respuestas.norma_uniforme" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
+                        <select x-model="respuestas.norma_uniforme" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('norma_uniforme') }"
+                                class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1003,11 +1064,15 @@
                     </div>
 
                     <!-- ASISTENCIA Y PUNTUALIDAD -->
-                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between">
+                    <div class="p-3 rounded-xl border-2 border-gray-300 flex items-center justify-between transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('norma_asistencia') }"
+                         :data-faltante="esCampoFaltante('norma_asistencia') ? '1' : null">
                         <span class="text-xs text-black">
                             <strong class="font-black text-black">Asistencia y puntualidad</strong> diaria según horario establecido.
                         </span>
-                        <select x-model="respuestas.norma_asistencia" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
+                        <select x-model="respuestas.norma_asistencia" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('norma_asistencia') }"
+                                class="text-xs rounded-lg border-gray-400 font-black text-black ml-2">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1015,7 +1080,9 @@
                     </div>
 
                     <!-- COMPROMISO ECONÓMICO (R.M. 483-89: S/ 40.00 PRIMARIA / S/ 50.00 SECUNDARIA) -->
-                    <div class="md:col-span-2 p-4 rounded-xl border-2 border-amber-300 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="md:col-span-2 p-4 rounded-xl border-2 border-amber-300 bg-amber-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('compromiso_pago') }"
+                         :data-faltante="esCampoFaltante('compromiso_pago') ? '1' : null">
                         <div class="text-xs text-black leading-relaxed">
                             <strong class="font-black text-black uppercase tracking-wide block mb-1">Compromiso Económico (R.M. 483-89) <span class="text-rose-600">*</span></strong>
                             <span x-show="nivel === 'primaria'">
@@ -1025,7 +1092,9 @@
                                 Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 50.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año 2026; caso contrario, ¿asumirá un adicional por su impuntualidad?
                             </span>
                         </div>
-                        <select x-model="respuestas.compromiso_pago" @change="triggerAutosave()" class="text-xs rounded-lg border-gray-400 font-black text-black shrink-0 sm:ml-3">
+                        <select x-model="respuestas.compromiso_pago" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('compromiso_pago') }"
+                                class="text-xs rounded-lg border-gray-400 font-black text-black shrink-0 sm:ml-3">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1042,108 +1111,156 @@
                 </h3>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_reuniones_aula') }"
+                         :data-faltante="esCampoFaltante('oblig_reuniones_aula') ? '1' : null">
                         <span>Reuniones de aula</span>
-                        <select x-model="respuestas.oblig_reuniones_aula" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_reuniones_aula" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_reuniones_aula') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_atencion_padres') }"
+                         :data-faltante="esCampoFaltante('oblig_atencion_padres') ? '1' : null">
                         <span>Atención a Padres</span>
-                        <select x-model="respuestas.oblig_atencion_padres" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_atencion_padres" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_atencion_padres') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_escuela_padres') }"
+                         :data-faltante="esCampoFaltante('oblig_escuela_padres') ? '1' : null">
                         <span>Escuela para Padres / Jornadas</span>
-                        <select x-model="respuestas.oblig_escuela_padres" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_escuela_padres" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_escuela_padres') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div x-show="nivel === 'primaria'" class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div x-show="nivel === 'primaria'" class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_eucaristia') }"
+                         :data-faltante="esCampoFaltante('oblig_eucaristia') ? '1' : null">
                         <span>Participación activa en Eucaristía</span>
-                        <select x-model="respuestas.oblig_eucaristia" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_eucaristia" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_eucaristia') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_conservacion') }"
+                         :data-faltante="esCampoFaltante('oblig_conservacion') ? '1' : null">
                         <span>Conservación de ambientes</span>
-                        <select x-model="respuestas.oblig_conservacion" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_conservacion" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_conservacion') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div x-show="nivel === 'secundaria'" x-cloak class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div x-show="nivel === 'secundaria'" x-cloak class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_actividades_ie') }"
+                         :data-faltante="esCampoFaltante('oblig_actividades_ie') ? '1' : null">
                         <span>Actividades programadas por la IE</span>
-                        <select x-model="respuestas.oblig_actividades_ie" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_actividades_ie" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_actividades_ie') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('oblig_multa_apafa') }"
+                         :data-faltante="esCampoFaltante('oblig_multa_apafa') ? '1' : null">
                         <span>Multa por inasistencia APAFA</span>
-                        <select x-model="respuestas.oblig_multa_apafa" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.oblig_multa_apafa" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('oblig_multa_apafa') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('acuerdo_integracion_aulas') }"
+                         :data-faltante="esCampoFaltante('acuerdo_integracion_aulas') ? '1' : null">
                         <span>Integración de aulas</span>
-                        <select x-model="respuestas.acuerdo_integracion_aulas" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.acuerdo_integracion_aulas" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('acuerdo_integracion_aulas') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('autoriza_comunicacion') }"
+                         :data-faltante="esCampoFaltante('autoriza_comunicacion') ? '1' : null">
                         <span>Comunicaciones WhatsApp / llamada</span>
-                        <select x-model="respuestas.autoriza_comunicacion" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.autoriza_comunicacion" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('autoriza_comunicacion') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('autoriza_fotos_videos') }"
+                         :data-faltante="esCampoFaltante('autoriza_fotos_videos') ? '1' : null">
                         <span>Uso de fotos y videos</span>
-                        <select x-model="respuestas.autoriza_fotos_videos" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.autoriza_fotos_videos" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('autoriza_fotos_videos') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('autoriza_actividades') }"
+                         :data-faltante="esCampoFaltante('autoriza_actividades') ? '1' : null">
                         <span>Actividades dentro/fuera (paseos, desfiles)</span>
-                        <select x-model="respuestas.autoriza_actividades" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.autoriza_actividades" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('autoriza_actividades') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
                         </select>
                     </div>
 
-                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black">
+                    <div class="p-3 bg-gray-50 rounded-xl border border-gray-300 flex items-center justify-between text-xs font-bold text-black transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('autoriza_atencion_medica') }"
+                         :data-faltante="esCampoFaltante('autoriza_atencion_medica') ? '1' : null">
                         <span>Atención médica de emergencia</span>
-                        <select x-model="respuestas.autoriza_atencion_medica" @change="triggerAutosave()" class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
+                        <select x-model="respuestas.autoriza_atencion_medica" @change="triggerAutosave()"
+                                :class="{ 'campo-faltante': esCampoFaltante('autoriza_atencion_medica') }"
+                                class="rounded-lg text-xs font-black py-1 border-gray-400 text-black">
                             <option value="">-- Seleccionar --</option>
                             <option value="Sí">Sí</option>
                             <option value="No">No</option>
@@ -1153,7 +1270,9 @@
 
                 <!-- RETIRO DEL ESTUDIANTE (AUTORIZACIÓN Y LISTA DE PERSONAS) -->
                 <div class="mt-4 pt-4 border-t-2 border-gray-200 space-y-3">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl border border-gray-300">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl border border-gray-300 transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('autoriza_regresa_solo') }"
+                         :data-faltante="esCampoFaltante('autoriza_regresa_solo') ? '1' : null">
                         <div>
                             <label class="block text-xs font-black text-black">
                                 37.5 ¿Autoriza que el estudiante regrese solo a casa? <span class="text-rose-600 font-black">*</span>
@@ -1177,7 +1296,9 @@
                     </div>
 
                     <!-- PANEL DE PERSONAS AUTORIZADAS A RECOGER (CUANDO NO REGRESA SOLO) -->
-                    <div x-show="respuestas.autoriza_regresa_solo === 'No'" x-cloak class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 space-y-3">
+                    <div x-show="respuestas.autoriza_regresa_solo === 'No'" x-cloak class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 space-y-3 transition"
+                         :class="{ 'campo-faltante': esCampoFaltante('personasRecogen') }"
+                         :data-faltante="esCampoFaltante('personasRecogen') ? '1' : null">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-300 pb-2">
                             <div>
                                 <h4 class="text-xs font-black text-black uppercase tracking-wider flex items-center gap-2">
@@ -1283,7 +1404,9 @@
                 </h3>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div>
+                    <div class="p-2 rounded-xl transition"
+                         :class="{ 'campo-faltante-dark border': esCampoFaltante('conformidad') }"
+                         :data-faltante="esCampoFaltante('conformidad') ? '1' : null">
                         <label class="block text-xs font-black uppercase tracking-wider mb-2 text-white">
                             RESULTADO DE CONFORMIDAD <span class="text-rose-400">*</span>
                         </label>
@@ -1551,6 +1674,7 @@
             entrevistaId: config.entrevistaId,
             anoLectivo: config.anoLectivo,
             nivel: config.nivel,
+            mostrarErroresFaltantes: false,
             gradoPostula: config.gradoPostula,
             estudianteDni: config.estudianteDni,
             estudianteNombres: config.estudianteNombres,
@@ -2130,136 +2254,77 @@
                 this.triggerAutosave();
             },
 
+            obtenerReglasObligatorias() {
+                return [
+                    { key: 'estudianteDni', label: 'DNI del Estudiante (8 dígitos)', missing: !this.estudianteDni || this.estudianteDni.length < 8 },
+                    { key: 'estudianteNombres', label: 'Nombres del Estudiante', missing: !this.estudianteNombres || !this.estudianteNombres.trim() },
+                    { key: 'estudianteApellidoPaterno', label: 'Apellido Paterno del Estudiante', missing: !this.estudianteApellidoPaterno || !this.estudianteApellidoPaterno.trim() },
+                    { key: 'estudianteSexo', label: 'Género / Sexo del Estudiante', missing: !this.estudianteSexo },
+                    { key: 'gradoPostula', label: 'Grado al que postula', missing: !this.gradoPostula },
+                    {
+                        key: 'apoderadoNombres',
+                        label: (!this.padreNombres && !this.madreNombres && !this.apoderadoNombres)
+                            ? 'Datos de al menos un Padre, Madre o Apoderado'
+                            : (this.apoderadoRol
+                                ? 'Datos del Apoderado (complete el nombre del progenitor marcado)'
+                                : 'Datos del Apoderado (marque Padre/Madre o ingrese sus datos manualmente)'),
+                        missing: !this.apoderadoNombres || !this.apoderadoNombres.trim()
+                    },
+                    { key: 'vive_con', label: 'Pregunta 19: ¿Con quién vive el estudiante?', missing: !this.respuestas.vive_con || !this.respuestas.vive_con.trim() },
+                    { key: 'hermanos_en_ie', label: 'Pregunta 20: ¿Tiene hermanos en la IE?', missing: !this.respuestas.hermanos_en_ie },
+                    { key: 'hermanosDatos', label: 'Pregunta 20: Añadir al menos un hermano en la IE', missing: this.respuestas.hermanos_en_ie === 'Sí' && this.hermanosDatos.length === 0 },
+                    { key: 'acuerdo_comunion', label: 'Pregunta 23: Axiología Institucional', missing: !this.respuestas.acuerdo_comunion },
+                    { key: 'sacramento_bautizo', label: 'Pregunta 26.1: Bautizo celebrado', missing: !this.respuestas.sacramento_bautizo },
+                    { key: 'sacramento_eucaristia', label: 'Pregunta 26.2: Primera Comunión', missing: !this.respuestas.sacramento_eucaristia },
+                    { key: 'sacramento_confirmacion', label: 'Pregunta 26.3: Confirmación', missing: this.nivel === 'secundaria' && !this.respuestas.sacramento_confirmacion },
+                    { key: 'eucaristia_importante', label: 'Pregunta 27.1: Importancia de la Eucaristía', missing: !this.respuestas.eucaristia_importante },
+                    { key: 'padres_casados', label: 'Pregunta 28: ¿Padres casados?', missing: !this.respuestas.padres_casados },
+                    { key: 'enfermedad', label: 'Pregunta 29: ¿Padece alguna enfermedad?', missing: !this.respuestas.enfermedad },
+                    { key: 'norma_horario', label: 'Norma: Horario de entrada', missing: !this.respuestas.norma_horario },
+                    { key: 'norma_corte_cabello', label: 'Norma: Corte de cabello escolar', missing: this.estudianteSexo === 'M' && (!this.respuestas.norma_corte_cabello || this.respuestas.norma_corte_cabello === 'No aplica') },
+                    { key: 'norma_cabello_trenzado', label: 'Norma: Cabello trenzado sin maquillaje', missing: this.estudianteSexo === 'F' && (!this.respuestas.norma_cabello_trenzado || this.respuestas.norma_cabello_trenzado === 'No aplica') },
+                    { key: 'norma_uniforme', label: 'Norma: Uso de uniforme completo', missing: !this.respuestas.norma_uniforme },
+                    { key: 'norma_asistencia', label: 'Norma: Asistencia y puntualidad', missing: !this.respuestas.norma_asistencia },
+                    { key: 'compromiso_pago', label: 'Compromiso económico de pensiones', missing: !this.respuestas.compromiso_pago },
+                    { key: 'oblig_reuniones_aula', label: 'Obligación: Reuniones de aula', missing: !this.respuestas.oblig_reuniones_aula },
+                    { key: 'oblig_atencion_padres', label: 'Obligación: Atención a Padres', missing: !this.respuestas.oblig_atencion_padres },
+                    { key: 'oblig_escuela_padres', label: 'Obligación: Escuela para Padres', missing: !this.respuestas.oblig_escuela_padres },
+                    { key: 'oblig_eucaristia', label: 'Obligación: Participación activa en Eucaristía', missing: this.nivel === 'primaria' && !this.respuestas.oblig_eucaristia },
+                    { key: 'oblig_conservacion', label: 'Obligación: Conservación de ambientes', missing: !this.respuestas.oblig_conservacion },
+                    { key: 'oblig_actividades_ie', label: 'Obligación: Actividades programadas por la IE', missing: this.nivel === 'secundaria' && !this.respuestas.oblig_actividades_ie },
+                    { key: 'oblig_multa_apafa', label: 'Obligación: Multa APAFA', missing: !this.respuestas.oblig_multa_apafa },
+                    { key: 'acuerdo_integracion_aulas', label: 'Obligación: Integración de aulas', missing: !this.respuestas.acuerdo_integracion_aulas },
+                    { key: 'autoriza_comunicacion', label: 'Autorización: Comunicaciones WhatsApp', missing: !this.respuestas.autoriza_comunicacion },
+                    { key: 'autoriza_fotos_videos', label: 'Autorización: Fotos y videos', missing: !this.respuestas.autoriza_fotos_videos },
+                    { key: 'autoriza_actividades', label: 'Autorización: Actividades dentro y fuera de la IE', missing: !this.respuestas.autoriza_actividades },
+                    { key: 'autoriza_atencion_medica', label: 'Autorización: Atención médica', missing: !this.respuestas.autoriza_atencion_medica },
+                    { key: 'autoriza_regresa_solo', label: 'Autorización: Retiro de estudiante (¿Regresa solo?)', missing: !this.respuestas.autoriza_regresa_solo },
+                    { key: 'personasRecogen', label: 'Persona(s) autorizada(s) a recoger al estudiante (al menos una)', missing: this.respuestas.autoriza_regresa_solo === 'No' && this.personasRecogen.length === 0 },
+                ];
+            },
+
             obtenerCamposFaltantes() {
-                const faltantes = [];
+                return this.obtenerReglasObligatorias()
+                    .filter(r => r.missing)
+                    .map(r => r.label);
+            },
 
-                // 1. Datos del Estudiante
-                if (!this.estudianteDni || this.estudianteDni.length < 8) {
-                    faltantes.push('DNI del Estudiante (8 dígitos)');
+            esCampoFaltante(key) {
+                if (!this.mostrarErroresFaltantes) return false;
+                if (key === 'conformidad') {
+                    return !this.conformidad;
                 }
-                if (!this.estudianteNombres || !this.estudianteNombres.trim()) {
-                    faltantes.push('Nombres del Estudiante');
-                }
-                if (!this.estudianteApellidoPaterno || !this.estudianteApellidoPaterno.trim()) {
-                    faltantes.push('Apellido Paterno del Estudiante');
-                }
-                if (!this.estudianteSexo) {
-                    faltantes.push('Género / Sexo del Estudiante');
-                }
-                if (!this.gradoPostula) {
-                    faltantes.push('Grado al que postula');
-                }
+                const regla = this.obtenerReglasObligatorias().find(r => r.key === key);
+                return regla ? regla.missing : false;
+            },
 
-                // 2. Datos de Padres o Apoderado
-                if (!this.padreNombres && !this.madreNombres && !this.apoderadoNombres) {
-                    faltantes.push('Datos de al menos un Padre, Madre o Apoderado');
-                } else if (!this.apoderadoNombres || !this.apoderadoNombres.trim()) {
-                    faltantes.push(
-                        this.apoderadoRol
-                            ? 'Datos del Apoderado (complete el nombre del progenitor marcado)'
-                            : 'Datos del Apoderado (marque Padre/Madre o ingrese sus datos manualmente)'
-                    );
-                }
-
-                // 3. Dinámica Familiar
-                if (!this.respuestas.vive_con || !this.respuestas.vive_con.trim()) {
-                    faltantes.push('Pregunta 19: ¿Con quién vive el estudiante?');
-                }
-                if (!this.respuestas.hermanos_en_ie) {
-                    faltantes.push('Pregunta 20: ¿Tiene hermanos en la IE?');
-                } else if (this.respuestas.hermanos_en_ie === 'Sí' && this.hermanosDatos.length === 0) {
-                    faltantes.push('Pregunta 20: Añadir al menos un hermano en la IE');
-                }
-                if (!this.respuestas.acuerdo_comunion) {
-                    faltantes.push('Pregunta 23: Axiología Institucional');
-                }
-
-                // 4. Fe y Sacramentos
-                if (!this.respuestas.sacramento_bautizo) {
-                    faltantes.push('Pregunta 26.1: Bautizo celebrado');
-                }
-                if (!this.respuestas.sacramento_eucaristia) {
-                    faltantes.push('Pregunta 26.2: Primera Comunión');
-                }
-                if (this.nivel === 'secundaria' && !this.respuestas.sacramento_confirmacion) {
-                    faltantes.push('Pregunta 26.3: Confirmación');
-                }
-                if (!this.respuestas.eucaristia_importante) {
-                    faltantes.push('Pregunta 27.1: Importancia de la Eucaristía');
-                }
-
-                // 5. Situación Conyugal y Salud
-                if (!this.respuestas.padres_casados) {
-                    faltantes.push('Pregunta 28: ¿Padres casados?');
-                }
-                if (!this.respuestas.enfermedad) {
-                    faltantes.push('Pregunta 29: ¿Padece alguna enfermedad?');
-                }
-
-                // 6. Normas Institucionales
-                if (!this.respuestas.norma_horario) {
-                    faltantes.push('Norma: Horario de entrada');
-                }
-                if (this.estudianteSexo === 'M' && (!this.respuestas.norma_corte_cabello || this.respuestas.norma_corte_cabello === 'No aplica')) {
-                    faltantes.push('Norma: Corte de cabello escolar');
-                }
-                if (this.estudianteSexo === 'F' && (!this.respuestas.norma_cabello_trenzado || this.respuestas.norma_cabello_trenzado === 'No aplica')) {
-                    faltantes.push('Norma: Cabello trenzado sin maquillaje');
-                }
-                if (!this.respuestas.norma_uniforme) {
-                    faltantes.push('Norma: Uso de uniforme completo');
-                }
-                if (!this.respuestas.norma_asistencia) {
-                    faltantes.push('Norma: Asistencia y puntualidad');
-                }
-                if (!this.respuestas.compromiso_pago) {
-                    faltantes.push('Compromiso económico de pensiones');
-                }
-
-                // 7. Obligaciones y Autorizaciones
-                if (!this.respuestas.oblig_reuniones_aula) {
-                    faltantes.push('Obligación: Reuniones de aula');
-                }
-                if (!this.respuestas.oblig_atencion_padres) {
-                    faltantes.push('Obligación: Atención a Padres');
-                }
-                if (!this.respuestas.oblig_escuela_padres) {
-                    faltantes.push('Obligación: Escuela para Padres');
-                }
-                if (this.nivel === 'primaria' && !this.respuestas.oblig_eucaristia) {
-                    faltantes.push('Obligación: Participación activa en Eucaristía');
-                }
-                if (!this.respuestas.oblig_conservacion) {
-                    faltantes.push('Obligación: Conservación de ambientes');
-                }
-                if (this.nivel === 'secundaria' && !this.respuestas.oblig_actividades_ie) {
-                    faltantes.push('Obligación: Actividades programadas por la IE');
-                }
-                if (!this.respuestas.oblig_multa_apafa) {
-                    faltantes.push('Obligación: Multa APAFA');
-                }
-                if (!this.respuestas.acuerdo_integracion_aulas) {
-                    faltantes.push('Obligación: Integración de aulas');
-                }
-                if (!this.respuestas.autoriza_comunicacion) {
-                    faltantes.push('Autorización: Comunicaciones WhatsApp');
-                }
-                if (!this.respuestas.autoriza_fotos_videos) {
-                    faltantes.push('Autorización: Fotos y videos');
-                }
-                if (!this.respuestas.autoriza_actividades) {
-                    faltantes.push('Autorización: Actividades dentro y fuera de la IE');
-                }
-                if (!this.respuestas.autoriza_atencion_medica) {
-                    faltantes.push('Autorización: Atención médica');
-                }
-                if (!this.respuestas.autoriza_regresa_solo) {
-                    faltantes.push('Autorización: Retiro de estudiante (¿Regresa solo?)');
-                } else if (this.respuestas.autoriza_regresa_solo === 'No' && this.personasRecogen.length === 0) {
-                    faltantes.push('Persona(s) autorizada(s) a recoger al estudiante (al menos una)');
-                }
-
-                return faltantes;
+            irAPrimerCampoFaltante() {
+                this.$nextTick(() => {
+                    const el = document.querySelector('[data-faltante="1"]');
+                    if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
             },
 
             get camposFaltantesSinConformidadCount() {
@@ -2289,6 +2354,9 @@
                             html: `<p style="font-size: 14px;">No se puede otorgar <strong>CONFORMIDAD</strong> mientras queden <strong>${faltantes.length}</strong> campo(s) obligatorio(s) sin marcar o responder:</p>${listaHtml}<p style="margin-top: 12px; font-weight: bold; font-size: 13px; color: #b91c1c;">Por favor complete los campos faltantes antes de seleccionar Conforme.</p>`,
                             confirmButtonText: 'Revisar campos pendientes',
                             confirmButtonColor: '#000000'
+                        }).then(() => {
+                            this.mostrarErroresFaltantes = true;
+                            this.irAPrimerCampoFaltante();
                         });
                         return;
                     }
@@ -2446,6 +2514,9 @@
                         html: `<p style="font-size: 14px;">Faltan responder <strong>${faltantes.length}</strong> campo(s) obligatorio(s):</p>${listaHtml}`,
                         confirmButtonColor: '#000000',
                         confirmButtonText: 'Completar campos faltantes'
+                    }).then(() => {
+                        this.mostrarErroresFaltantes = true;
+                        this.irAPrimerCampoFaltante();
                     });
                     return;
                 }
@@ -2457,6 +2528,9 @@
                         text: 'Debe seleccionar el Resultado de Conformidad (CONFORME o NO CONFORME) para poder cerrar la entrevista.',
                         confirmButtonColor: '#000000',
                         confirmButtonText: 'Entendido'
+                    }).then(() => {
+                        this.mostrarErroresFaltantes = true;
+                        this.irAPrimerCampoFaltante();
                     });
                     return;
                 }
@@ -2492,6 +2566,7 @@
 
                     const data = await res.json();
                     if (data.success) {
+                        this.mostrarErroresFaltantes = false;
                         await Swal.fire({
                             icon: 'success',
                             title: '¡Entrevista Completada!',

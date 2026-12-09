@@ -2003,4 +2003,17 @@ class EntrevistasAdmisionTest extends TestCase
         $vistaMat->assertStatus(200);
         $vistaMat->assertSee('70667788');
     }
+
+    public function test_formulario_entrevista_incluye_resaltado_rojo_para_campos_faltantes(): void
+    {
+        $resp = $this->actingAs($this->adminUser)->get(route('admin.admision.create'));
+        $resp->assertStatus(200);
+        $resp->assertSee('mostrarErroresFaltantes: false', false);
+        $resp->assertSee('obtenerReglasObligatorias()', false);
+        $resp->assertSee('esCampoFaltante(', false);
+        $resp->assertSee('irAPrimerCampoFaltante()', false);
+        $resp->assertSee('campo-faltante', false);
+        $resp->assertSee("esCampoFaltante('conformidad')", false);
+        $resp->assertSee("esCampoFaltante('estudianteDni')", false);
+    }
 }
