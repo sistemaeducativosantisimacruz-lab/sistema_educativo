@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\GradoSeccionController;
+use App\Http\Controllers\Admin\HistorialController;
 use App\Http\Controllers\Admin\DocenteController;
 use App\Http\Controllers\Admin\EstudianteController;
 use App\Http\Controllers\Admin\BimestreController;
@@ -37,6 +38,10 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
 
     // Estudiantes (Lectura)
     Route::get('estudiantes', [EstudianteController::class, 'index'])->name('estudiantes.index');
+
+    // Historial Histórico y Egresados (Lectura)
+    Route::get('historial-estudiantes', [HistorialController::class, 'index'])->name('historial.index');
+    Route::get('historial-estudiantes/{estudiante}', [HistorialController::class, 'show'])->whereNumber('estudiante')->name('historial.show');
 
     // Bimestres (Lectura)
     Route::get('bimestres', [BimestreController::class, 'index'])->name('bimestres.index');

@@ -257,18 +257,22 @@ class RendimientoController extends Controller
     {
         $request->validate([
             'estudiante_id' => 'required|exists:estudiantes,id',
+            'ano_lectivo_id' => 'nullable|exists:anos_lectivos,id',
         ]);
 
-        $anoActivo = AnoLectivo::where('activo', true)->first();
-        if (!$anoActivo) {
-            return back()->with('error', 'No hay un año lectivo activo configurado.');
+        $anoTarget = $request->filled('ano_lectivo_id')
+            ? AnoLectivo::findOrFail($request->ano_lectivo_id)
+            : AnoLectivo::where('activo', true)->first();
+
+        if (!$anoTarget) {
+            return back()->with('error', 'No hay un año lectivo activo o seleccionado configurado.');
         }
 
         $estudiante = \App\Models\Estudiante::findOrFail($request->estudiante_id);
-        $fileName = 'Reporte_Estudiante_' . $estudiante->dni . '_' . date('Ymd_His') . '.xlsx';
+        $fileName = 'Reporte_Estudiante_' . $estudiante->dni . '_' . $anoTarget->anio . '_' . date('Ymd_His') . '.xlsx';
         
         return \Maatwebsite\Excel\Facades\Excel::download(
-            new \App\Exports\ReporteBimestralEstudianteExport($estudiante->id, $anoActivo->id), 
+            new \App\Exports\ReporteBimestralEstudianteExport($estudiante->id, $anoTarget->id), 
             $fileName
         );
     }

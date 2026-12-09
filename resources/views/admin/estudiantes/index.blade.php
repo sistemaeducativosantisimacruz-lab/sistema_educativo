@@ -247,6 +247,8 @@
                                             </td>
                                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
                                                 @if(auth()->user()->puedeEditar())
+                                                <a href="{{ route('admin.historial.show', $matricula->estudiante_id) }}" class="text-purple-700 hover:text-purple-900 font-bold" title="Ver historial completo, libretas y entrevistas">Historial</a>
+                                                |
                                                 <button @click="showEditModal = true; 
                                                     editEstudiante = {{ json_encode($matricula->estudiante) }}; 
                                                     editApoderado = {{ json_encode($matricula->estudiante->apoderado) }};
@@ -314,15 +316,15 @@
                                                     <span class="text-xs font-bold text-purple-700">Egresado {{ $matricula->anoLectivo?->anio }}</span>
                                                 @endif
                                                 @else
+                                                    <a href="{{ route('admin.historial.show', $matricula->estudiante_id) }}" class="text-purple-700 hover:text-purple-900 font-bold text-xs">Historial</a>
                                                     @if($matricula->estado === 'retirado')
+                                                        |
                                                         <button type="button" onclick="openRawDetallesBajaModal({{ json_encode([
                                                             'nombre' => $matricula->estudiante->nombres . ' ' . $matricula->estudiante->apellido_paterno,
                                                             'motivo_baja' => $matricula->motivo_baja,
                                                             'fecha_baja' => $matricula->fecha_baja ? \Carbon\Carbon::parse($matricula->fecha_baja)->format('d/m/Y') : '',
                                                             'observaciones_baja' => $matricula->observaciones_baja,
                                                         ]) }})" class="text-gray-600 hover:text-gray-900 font-bold text-xs">Detalles de Baja</button>
-                                                    @else
-                                                        <span class="text-xs text-gray-400 italic">Solo lectura</span>
                                                     @endif
                                                 @endif
                                             </td>

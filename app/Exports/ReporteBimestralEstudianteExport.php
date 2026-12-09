@@ -28,7 +28,7 @@ class ReporteBimestralEstudianteExport implements FromView, ShouldAutoSize, With
     public function view(): View
     {
         $estudiante = Estudiante::with(['matriculas' => function($q) {
-            $q->where('ano_lectivo_id', $this->anoLectivoId)->with('gradoSeccion.grado', 'gradoSeccion.seccion');
+            $q->where('ano_lectivo_id', $this->anoLectivoId)->with('gradoSeccion.grado', 'gradoSeccion.seccion', 'anoLectivo');
         }])->findOrFail($this->estudianteId);
 
         $matricula = $estudiante->matriculas->first();

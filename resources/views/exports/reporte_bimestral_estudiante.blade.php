@@ -10,7 +10,7 @@
             <th colspan="6"><b>DNI:</b> {{ $estudiante->dni }}  |  <b>CÓDIGO DE ESTUDIANTE:</b> {{ $estudiante->codigo_estudiante ?? 'N/A' }}</th>
         </tr>
         <tr>
-            <th colspan="6"><b>GRADO Y SECCIÓN:</b> {{ $matricula ? $matricula->gradoSeccion->grado->nombre . ' - ' . $matricula->gradoSeccion->seccion->nombre : 'N/A' }}</th>
+            <th colspan="6"><b>AÑO LECTIVO:</b> {{ $matricula?->anoLectivo?->anio ?? 'N/A' }}  |  <b>GRADO Y SECCIÓN:</b> {{ $matricula ? $matricula->gradoSeccion->grado->nombre . ' - ' . $matricula->gradoSeccion->seccion->nombre : 'N/A' }}</th>
         </tr>
         <tr>
             <th colspan="6"></th>
