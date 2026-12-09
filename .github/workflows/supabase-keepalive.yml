@@ -2,8 +2,8 @@ name: Supabase Keepalive
 
 on:
   schedule:
-    # Se ejecuta cada 4 días a las 08:00 UTC (03:00 AM hora de Perú)
-    - cron: '0 8 */4 * *'
+    # Se ejecuta dos veces al día a las 08:00 y 20:00 UTC (03:00 AM y 03:00 PM hora de Perú)
+    - cron: '0 8,20 * * *'
   workflow_dispatch:
 
 jobs:
@@ -28,25 +28,57 @@ jobs:
           fi
           echo "Secrets SUPABASE_URL y SUPABASE_ANON_KEY presentes."
 
-      - name: Consultar API REST de Supabase
+      - name: Registrar escritura heartbeat (UPSERT) en Supabase
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           BASE_URL="${SUPABASE_URL%/}"
-          ENDPOINT="${BASE_URL}/rest/v1/anos_lectivos?select=id&limit=1"
+          NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          PAYLOAD=$(printf '{"key":"supabase_keepalive_heartbeat","value":"%s","expiration":2147483647}' "$NOW_UTC")
 
-          HTTP_CODE=$(curl -sS -o /tmp/supabase_response.txt -w "%{http_code}" \
-            -X GET "$ENDPOINT" \
+          HTTP_CODE=$(curl -sS -o /tmp/supabase_upsert.txt -w "%{http_code}" \
+            -X POST "${BASE_URL}/rest/v1/cache?on_conflict=key" \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates,return=minimal" \
+            -d "$PAYLOAD")
 
-          echo "Código HTTP recibido: $HTTP_CODE"
-          if [ "$HTTP_CODE" -ne 200 ]; then
-            echo "::error::La consulta a Supabase falló con código HTTP $HTTP_CODE."
-            cat /tmp/supabase_response.txt
+          echo "UPSERT cache (heartbeat) -> HTTP $HTTP_CODE ($NOW_UTC)"
+          if [ "$HTTP_CODE" -ne 200 ] && [ "$HTTP_CODE" -ne 201 ]; then
+            echo "::error::El UPSERT heartbeat en Supabase falló con código HTTP $HTTP_CODE."
+            cat /tmp/supabase_upsert.txt
             echo ""
             exit 1
           fi
 
-          echo "Consulta ligera completada con HTTP 200. Actividad registrada en Supabase."
+      - name: Ejecutar lecturas ligeras en tablas del proyecto
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          BASE_URL="${SUPABASE_URL%/}"
+          ENDPOINTS=(
+            "anos_lectivos?select=id&limit=1"
+            "bimestres?select=id&limit=1"
+            "grados?select=id&limit=1"
+            "secciones?select=id&limit=1"
+          )
+
+          for EP in "${ENDPOINTS[@]}"; do
+            HTTP_CODE=$(curl -sS -o /tmp/supabase_get.txt -w "%{http_code}" \
+              -X GET "${BASE_URL}/rest/v1/${EP}" \
+              -H "apikey: ${SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+
+            echo "GET ${EP} -> HTTP $HTTP_CODE"
+            if [ "$HTTP_CODE" -ne 200 ]; then
+              echo "::error::La lectura GET ${EP} falló con código HTTP $HTTP_CODE."
+              cat /tmp/supabase_get.txt
+              echo ""
+              exit 1
+            fi
+          done
+
+          echo "Escritura heartbeat y 4 lecturas ligeras completadas correctamente en Supabase."
