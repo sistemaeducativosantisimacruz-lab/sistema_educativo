@@ -192,4 +192,25 @@ class AnalyticsIndexViewTest extends TestCase
         $this->assertContains('1.° B', $comparativa['categories']);
         $this->assertEquals($this->gs1->grado_id, $comparativa['grado_id']);
     }
+
+    public function test_frecuencias_de_logro_sin_notas_muestra_tabla_vacia_sin_datos_de_ejemplo(): void
+    {
+        $bimestre4 = Bimestre::create([
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'numero' => 4,
+            'nombre' => 'B4',
+        ]);
+
+        $response = $this->actingAs($this->adminUser)->get(route('admin.analytics.index', [
+            'tab' => 'frecuencias',
+            'grado_seccion_id' => $this->gs1->id,
+            'bimestre_id' => $bimestre4->id,
+        ]));
+
+        $response->assertStatus(200);
+        $response->assertSee('Sin calificaciones registradas');
+        $response->assertSee('0 · 0 %');
+        $response->assertDontSee('Resuelve problemas de regularidad, equivalencia y cambio');
+        $response->assertDontSee('Resuelve problemas de forma, movimiento y localización');
+    }
 }

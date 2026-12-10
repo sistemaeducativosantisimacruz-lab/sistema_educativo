@@ -116,11 +116,17 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function directivoActivo(): ?Directivo
     {
+        if (!$this->isDirectivo()) {
+            return null;
+        }
         return Directivo::where('user_id', $this->id)->where('activo', true)->first();
     }
 
     public function personalApoyoActivo(): ?PersonalApoyo
     {
+        if (!$this->isPersonalApoyo()) {
+            return null;
+        }
         return PersonalApoyo::where('user_id', $this->id)->where('activo', true)->first();
     }
 
