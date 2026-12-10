@@ -98,9 +98,29 @@ class AdmisionController extends Controller
             $query->where('nivel', $nivel);
         }
 
-        // Filtro por grado al que postula
-        if ($grado = $request->get('grado_postula')) {
-            $query->where('grado_postula', $grado);
+        // Filtro por grado al que postula (unificado por número y nivel: 1° / 1ro / 1ero)
+        if ($grado = trim((string) $request->get('grado_postula', ''))) {
+            $targetKey = EntrevistaImportService::normalizarGradoKey($grado);
+            if ($targetKey !== null) {
+                [$numTarget, $nivelTarget] = explode('|', $targetKey);
+                $variantesGrado = EntrevistaAdmision::select('grado_postula', 'nivel')
+                    ->distinct()
+                    ->get()
+                    ->filter(fn ($row) => EntrevistaImportService::normalizarGradoKey($row->grado_postula, $row->nivel) === $targetKey)
+                    ->pluck('grado_postula')
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $query->where('nivel', $nivelTarget);
+                if (!empty($variantesGrado)) {
+                    $query->whereIn('grado_postula', $variantesGrado);
+                } else {
+                    $query->where('grado_postula', $grado);
+                }
+            } else {
+                $query->where('grado_postula', $grado);
+            }
         }
 
         // Filtro por conformidad
@@ -205,10 +225,28 @@ class AdmisionController extends Controller
             ->orderBy('name')
             ->get();
 
-        $gradosPostulaDisponibles = EntrevistaAdmision::select('grado_postula')
+        $gradosPostulaDisponibles = EntrevistaAdmision::select('nivel', 'grado_postula')
             ->distinct()
-            ->orderBy('grado_postula')
-            ->pluck('grado_postula');
+            ->get()
+            ->map(function ($row) {
+                $canonico = EntrevistaImportService::normalizarGradoPostula($row->grado_postula, $row->nivel);
+                $key = EntrevistaImportService::normalizarGradoKey($canonico, $row->nivel) ?? ('99|' . $canonico);
+                [$num, $niv] = array_pad(explode('|', $key, 2), 2, '');
+                return [
+                    'key' => $key,
+                    'orden_nivel' => $niv === 'primaria' ? 1 : ($niv === 'secundaria' ? 2 : 3),
+                    'orden_num' => is_numeric($num) ? (int) $num : 99,
+                    'nombre' => $canonico,
+                ];
+            })
+            ->unique('key')
+            ->sortBy([
+                fn ($a, $b) => $a['orden_nivel'] <=> $b['orden_nivel'],
+                fn ($a, $b) => $a['orden_num'] <=> $b['orden_num'],
+                fn ($a, $b) => strcmp($a['nombre'], $b['nombre']),
+            ])
+            ->pluck('nombre')
+            ->values();
 
         $docentesParaAsignar = Docente::with('user')
             ->orderBy('apellido_paterno')
@@ -620,7 +658,9 @@ class AdmisionController extends Controller
         $entrevista = new EntrevistaAdmision([
             'ano_lectivo_postula' => $anoActual,
             'nivel' => $nivel,
-            'grado_postula' => $nivel === 'secundaria' ? '1° Secundaria' : '1° Primaria',
+            'grado_postula' => $nivel === 'secundaria'
+                ? ($gradosSecundaria->first()?->nombre ?? '1ro Secundaria')
+                : ($gradosPrimaria->first()?->nombre ?? '1ro Primaria'),
             'fecha_entrevista' => now()->toDateString(),
             'resultado_conformidad' => null,
             'estado_entrevista' => 'en_progreso',

@@ -240,7 +240,9 @@ class AdmisionController extends Controller
         $entrevista = new EntrevistaAdmision([
             'ano_lectivo_postula' => $anoActual,
             'nivel' => $nivel,
-            'grado_postula' => $nivel === 'secundaria' ? '1° Secundaria' : '1° Primaria',
+            'grado_postula' => $nivel === 'secundaria'
+                ? ($gradosSecundaria->first()?->nombre ?? '1ro Secundaria')
+                : ($gradosPrimaria->first()?->nombre ?? '1ro Primaria'),
             'fecha_entrevista' => now()->toDateString(),
             'resultado_conformidad' => null,
             'estado_entrevista' => 'en_progreso',

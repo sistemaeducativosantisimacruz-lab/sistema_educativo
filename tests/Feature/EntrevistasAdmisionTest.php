@@ -2494,4 +2494,56 @@ class EntrevistasAdmisionTest extends TestCase
         ]));
         $docenteOtraFecha->assertStatus(200)->assertDontSee('RAMOS');
     }
+
+    public function test_grado_postula_se_unifica_en_filtro_y_al_guardar_segun_catalogo(): void
+    {
+        // En setUp() el grado del catálogo es '1° Primaria'. Simular variantes previas guardadas en BD:
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1ro Primaria',
+            'estudiante_dni' => '78111111',
+            'estudiante_nombres' => 'LUCAS',
+            'estudiante_apellido_paterno' => 'VARIANTEUNO',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1ero Primaria',
+            'estudiante_dni' => '78222222',
+            'estudiante_nombres' => 'SOFIA',
+            'estudiante_apellido_paterno' => 'VARIANTEDOS',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+        ]);
+
+        // Guardar en línea enviando variante "1ero Primaria" debe normalizarse automáticamente al catálogo
+        $guardado = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), [
+            'entrevista_id' => null,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1ero Primaria',
+            'estudiante_dni' => '78333333',
+            'estudiante_nombres' => 'MATEO',
+            'estudiante_apellido_paterno' => 'GUARDADOUNO',
+            'estudiante_sexo' => 'M',
+            'estado_entrevista' => 'en_progreso',
+        ]);
+        $guardado->assertStatus(200);
+        $this->assertSame('1° Primaria', EntrevistaAdmision::findOrFail($guardado->json('entrevista_id'))->grado_postula);
+
+        // El filtro de grado en admisión debe unificar las variantes en UNA sola opción y encontrar todas al filtrar
+        $index = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'ano_postula' => 2027,
+            'grado_postula' => '1° Primaria',
+        ]));
+        $index->assertStatus(200)
+            ->assertViewHas('gradosPostulaDisponibles', function ($grados) {
+                return $grados->count() === 1 && $grados->first() === '1° Primaria';
+            })
+            ->assertSee('VARIANTEUNO')
+            ->assertSee('VARIANTEDOS')
+            ->assertSee('GUARDADOUNO');
+    }
 }

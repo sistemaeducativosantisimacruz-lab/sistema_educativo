@@ -81,6 +81,8 @@
 
             // Rutas AJAX
             userId: {{ (int) Auth::id() }},
+            defaultGradoPrimaria: '{{ $gradosPrimaria->first()?->nombre ?? '1ro Primaria' }}',
+            defaultGradoSecundaria: '{{ $gradosSecundaria->first()?->nombre ?? '1ro Secundaria' }}',
             storeUrl: '{{ $routeStore }}',
             cerrarUrlTemplate: '{{ $routeCerrar }}',
             editUrlTemplate: '{{ $routeEdit ?? '' }}',
@@ -2276,9 +2278,9 @@
             cambiarNivel(nuevoNivel) {
                 this.nivel = nuevoNivel;
                 if (nuevoNivel === 'secundaria' && !this.gradoPostula.toLowerCase().includes('secundaria')) {
-                    this.gradoPostula = '1° Secundaria';
+                    this.gradoPostula = config.defaultGradoSecundaria || '1ro Secundaria';
                 } else if (nuevoNivel === 'primaria' && !this.gradoPostula.toLowerCase().includes('primaria')) {
-                    this.gradoPostula = '1° Primaria';
+                    this.gradoPostula = config.defaultGradoPrimaria || '1ro Primaria';
                 }
                 this.triggerAutosave();
             },

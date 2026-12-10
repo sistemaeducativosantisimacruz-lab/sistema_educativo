@@ -84,6 +84,7 @@ class EntrevistaImportService
         }
 
         $nivel = $esSecundaria ? 'secundaria' : 'primaria';
+        $gradoPostula = self::normalizarGradoPostula($gradoPostula, $nivel);
 
         // Conformidad
         $conformidadRaw = strtoupper(trim((string)($datos['conformidad'] ?? 'CONFORME')));
@@ -798,16 +799,41 @@ class EntrevistaImportService
     }
 
     /**
-     * Normaliza un nombre de grado (ej. "1° Primaria", "1ro Primaria") a "<numero>|<nivel>".
+     * Normaliza un nombre de grado (ej. "1° Primaria", "1ro Primaria", "1ero Primaria", "Primero Primaria")
+     * a "<numero>|<nivel>".
      */
-    private function normalizarGradoKey(?string $nombre, ?string $nivelFallback = null): ?string
+    public static function normalizarGradoKey(?string $nombre, ?string $nivelFallback = null): ?string
     {
         $nombre = trim((string) $nombre);
-        if ($nombre === '' || !preg_match('/(\d+)/', $nombre, $matches)) {
+        if ($nombre === '') {
             return null;
         }
 
-        $lower = mb_strtolower($nombre);
+        $lower = mb_strtolower($nombre, 'UTF-8');
+        $numero = null;
+        if (preg_match('/(\d+)/', $lower, $matches)) {
+            $numero = (int) $matches[1];
+        } else {
+            $ordinales = [
+                'primero' => 1, 'primer' => 1, 'primera' => 1,
+                'segundo' => 2, 'segunda' => 2,
+                'tercero' => 3, 'tercer' => 3, 'tercera' => 3,
+                'cuarto' => 4, 'cuarta' => 4,
+                'quinto' => 5, 'quinta' => 5,
+                'sexto' => 6, 'sexta' => 6,
+            ];
+            foreach ($ordinales as $palabra => $num) {
+                if (str_contains($lower, $palabra)) {
+                    $numero = $num;
+                    break;
+                }
+            }
+        }
+
+        if ($numero === null) {
+            return null;
+        }
+
         if (str_contains($lower, 'secundaria')) {
             $nivel = 'secundaria';
         } elseif (str_contains($lower, 'primaria')) {
@@ -816,7 +842,32 @@ class EntrevistaImportService
             $nivel = strtolower(trim((string) $nivelFallback));
         }
 
-        return $nivel !== '' ? "{$matches[1]}|{$nivel}" : null;
+        return $nivel !== '' ? "{$numero}|{$nivel}" : null;
+    }
+
+    /**
+     * Resuelve un texto de grado postulado al nombre canónico registrado en la tabla grados
+     * (por ejemplo, unifica "1° Primaria", "1ero Primaria" y "1ro Primaria" en "1ro Primaria").
+     */
+    public static function normalizarGradoPostula(?string $raw, ?string $nivelFallback = null): string
+    {
+        $limpio = trim((string) $raw);
+        $nivelNorm = strtolower(trim((string) $nivelFallback));
+        $key = self::normalizarGradoKey($limpio, $nivelNorm ?: null);
+
+        if ($key !== null) {
+            $catalogo = Grado::select('nombre', 'nivel')->orderBy('orden')->get();
+            foreach ($catalogo as $g) {
+                if (self::normalizarGradoKey($g->nombre, $g->nivel) === $key) {
+                    return $g->nombre;
+                }
+            }
+
+            [$num, $niv] = explode('|', $key);
+            return "{$num}° " . ucfirst($niv);
+        }
+
+        return $limpio !== '' ? $limpio : ($nivelNorm === 'secundaria' ? '1° Secundaria' : '1° Primaria');
     }
 
     /**
@@ -1115,7 +1166,8 @@ class EntrevistaImportService
         $dniEstudiante = preg_replace('/\D/', '', $datos['estudiante_dni'] ?? ($datos['est_dni'] ?? ''));
         $anoPostula = (int) ($datos['ano_lectivo_postula'] ?? ($datos['ano_postula'] ?? 2026));
         $nivel = strtolower(trim($datos['nivel'] ?? 'primaria')) === 'secundaria' ? 'secundaria' : 'primaria';
-        $gradoPostula = trim($datos['grado_postula'] ?? ($datos['grado'] ?? ($nivel === 'secundaria' ? '1° Secundaria' : '1° Primaria')));
+        $gradoRaw = trim($datos['grado_postula'] ?? ($datos['grado'] ?? ($nivel === 'secundaria' ? '1ro Secundaria' : '1ro Primaria')));
+        $gradoPostula = self::normalizarGradoPostula($gradoRaw, $nivel);
 
         // Género y regla condicional
         $sexo = in_array(strtoupper(trim($datos['estudiante_sexo'] ?? '')), ['M', 'F']) ? strtoupper(trim($datos['estudiante_sexo'])) : null;
