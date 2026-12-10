@@ -1354,8 +1354,8 @@ class EntrevistasAdmisionTest extends TestCase
         $editResp->assertSee('S/ 40.00', false);
         $editResp->assertSee('oblig_eucaristia', false);
         $editResp->assertSee('autoriza_actividades', false);
-        $editResp->assertSee("'F'", false);
-        $editResp->assertSee("apoderadoParentesco: 'ABUELA'", false);
+        $editResp->assertSee('estudianteSexo: &quot;F&quot;', false);
+        $editResp->assertSee('apoderadoParentesco: &quot;ABUELA&quot;', false);
 
         if (file_exists($tempFile)) {
             @unlink($tempFile);
@@ -1426,7 +1426,7 @@ class EntrevistasAdmisionTest extends TestCase
 
         $editResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevista));
         $editResp->assertStatus(200);
-        $editResp->assertSee("apoderadoParentesco: 'MADRE'", false);
+        $editResp->assertSee('apoderadoParentesco: &quot;MADRE&quot;', false);
     }
 
     public function test_index_admision_autocorrige_ano_query_string_sin_entrevistas(): void

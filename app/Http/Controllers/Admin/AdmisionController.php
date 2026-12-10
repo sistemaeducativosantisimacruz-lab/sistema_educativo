@@ -747,7 +747,8 @@ class AdmisionController extends Controller
             ];
 
             if ($estadoSolicitado === 'completada') {
-                $payload['redirect'] = route('admin.admision.index', ['ano_postula' => $entrevista->ano_lectivo_postula]);
+                $redirectRoute = $esAdmin ? 'admin.admision.index' : 'docente.admision.index';
+                $payload['redirect'] = route($redirectRoute, ['ano_postula' => $entrevista->ano_lectivo_postula]);
             }
 
             return response()->json($payload);
@@ -778,15 +779,18 @@ class AdmisionController extends Controller
             // Recordar año de postulación en la sesión
             session(['filtro_ano_postula' => (string) $entrevista->ano_lectivo_postula]);
 
+            $redirectRoute = $esAdmin ? 'admin.admision.index' : 'docente.admision.index';
+            $redirectUrl = route($redirectRoute, ['ano_postula' => $entrevista->ano_lectivo_postula]);
+
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => true,
-                    'redirect' => route('admin.admision.index', ['ano_postula' => $entrevista->ano_lectivo_postula]),
+                    'redirect' => $redirectUrl,
                     'mensaje' => "¡Entrevista de {$entrevista->nombre_completo_estudiante} registrada y cerrada exitosamente!",
                 ]);
             }
 
-            return redirect()->route('admin.admision.index', ['ano_postula' => $entrevista->ano_lectivo_postula])
+            return redirect()->to($redirectUrl)
                 ->with('success', "¡Entrevista de {$entrevista->nombre_completo_estudiante} registrada y cerrada exitosamente!");
         } catch (\Exception $e) {
             if ($request->wantsJson() || $request->ajax()) {

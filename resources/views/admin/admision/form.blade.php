@@ -37,59 +37,60 @@
     <div class="py-6 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" 
          x-data="entrevistaForm({
             entrevistaId: {{ $entrevista->id ? $entrevista->id : 'null' }},
-            anoLectivo: {{ $entrevista->ano_lectivo_postula ?? $anoActual }},
+            anoLectivo: {{ (int) ($entrevista->ano_lectivo_postula ?? $anoActual) }},
             anoActual: {{ (int) $anoActual }},
-            nivel: '{{ $entrevista->nivel ?? $nivel }}',
-            gradoPostula: '{{ $entrevista->grado_postula ?? ($nivel === 'secundaria' ? '1° Secundaria' : '1° Primaria') }}',
-            estudianteDni: '{{ $entrevista->estudiante_dni && !str_starts_with($entrevista->estudiante_dni, 'BORRADOR') ? $entrevista->estudiante_dni : '' }}',
-            estudianteNombres: '{{ addslashes($entrevista->estudiante_nombres ?? '') }}',
-            estudianteApellidoPaterno: '{{ addslashes($entrevista->estudiante_apellido_paterno ?? '') }}',
-            estudianteApellidoMaterno: '{{ addslashes($entrevista->estudiante_apellido_materno ?? '') }}',
-            estudianteSexo: '{{ $entrevista->estudiante_sexo ?? '' }}',
-            estudianteFechaNacimiento: '{{ $entrevista->estudiante_fecha_nacimiento?->format('Y-m-d') ?? '' }}',
-            colegioProcedencia: '{{ addslashes($entrevista->colegio_procedencia ?? '') }}',
+            serverUpdatedAt: {{ $entrevista->updated_at ? ($entrevista->updated_at->timestamp * 1000) : 0 }},
+            nivel: {{ json_encode(strtolower($entrevista->nivel ?? $nivel), JSON_UNESCAPED_UNICODE) }},
+            gradoPostula: {{ json_encode($entrevista->grado_postula ?? ($nivel === 'secundaria' ? ($gradosSecundaria->first()?->nombre ?? '1ro Secundaria') : ($gradosPrimaria->first()?->nombre ?? '1ro Primaria')), JSON_UNESCAPED_UNICODE) }},
+            estudianteDni: {{ json_encode($entrevista->estudiante_dni && !str_starts_with($entrevista->estudiante_dni, 'BORRADOR') ? $entrevista->estudiante_dni : '', JSON_UNESCAPED_UNICODE) }},
+            estudianteNombres: {{ json_encode($entrevista->estudiante_nombres ?? '', JSON_UNESCAPED_UNICODE) }},
+            estudianteApellidoPaterno: {{ json_encode($entrevista->estudiante_apellido_paterno ?? '', JSON_UNESCAPED_UNICODE) }},
+            estudianteApellidoMaterno: {{ json_encode($entrevista->estudiante_apellido_materno ?? '', JSON_UNESCAPED_UNICODE) }},
+            estudianteSexo: {{ json_encode($entrevista->estudiante_sexo ? strtoupper($entrevista->estudiante_sexo) : '', JSON_UNESCAPED_UNICODE) }},
+            estudianteFechaNacimiento: {{ json_encode($entrevista->estudiante_fecha_nacimiento?->format('Y-m-d') ?? '', JSON_UNESCAPED_UNICODE) }},
+            colegioProcedencia: {{ json_encode($entrevista->colegio_procedencia ?? '', JSON_UNESCAPED_UNICODE) }},
             
             // Padres
-            padreDni: '{{ $entrevista->padre_dni ?? '' }}',
-            padreNombres: '{{ addslashes($entrevista->padre_nombres ?? '') }}',
-            padreTelefono: '{{ $entrevista->padre_telefono ?? '' }}',
-            padreOcupacion: '{{ addslashes($entrevista->padre_ocupacion ?? '') }}',
-            padreGradoEstudios: '{{ addslashes($entrevista->padre_grado_estudios ?? '') }}',
-            padreDomicilio: '{{ addslashes($entrevista->padre_domicilio ?? '') }}',
+            padreDni: {{ json_encode($entrevista->padre_dni ?? '', JSON_UNESCAPED_UNICODE) }},
+            padreNombres: {{ json_encode($entrevista->padre_nombres ?? '', JSON_UNESCAPED_UNICODE) }},
+            padreTelefono: {{ json_encode($entrevista->padre_telefono ?? '', JSON_UNESCAPED_UNICODE) }},
+            padreOcupacion: {{ json_encode($entrevista->padre_ocupacion ?? '', JSON_UNESCAPED_UNICODE) }},
+            padreGradoEstudios: {{ json_encode($entrevista->padre_grado_estudios ?? '', JSON_UNESCAPED_UNICODE) }},
+            padreDomicilio: {{ json_encode($entrevista->padre_domicilio ?? '', JSON_UNESCAPED_UNICODE) }},
 
-            madreDni: '{{ $entrevista->madre_dni ?? '' }}',
-            madreNombres: '{{ addslashes($entrevista->madre_nombres ?? '') }}',
-            madreTelefono: '{{ $entrevista->madre_telefono ?? '' }}',
-            madreOcupacion: '{{ addslashes($entrevista->madre_ocupacion ?? '') }}',
-            madreGradoEstudios: '{{ addslashes($entrevista->madre_grado_estudios ?? '') }}',
-            madreDomicilio: '{{ addslashes($entrevista->madre_domicilio ?? '') }}',
+            madreDni: {{ json_encode($entrevista->madre_dni ?? '', JSON_UNESCAPED_UNICODE) }},
+            madreNombres: {{ json_encode($entrevista->madre_nombres ?? '', JSON_UNESCAPED_UNICODE) }},
+            madreTelefono: {{ json_encode($entrevista->madre_telefono ?? '', JSON_UNESCAPED_UNICODE) }},
+            madreOcupacion: {{ json_encode($entrevista->madre_ocupacion ?? '', JSON_UNESCAPED_UNICODE) }},
+            madreGradoEstudios: {{ json_encode($entrevista->madre_grado_estudios ?? '', JSON_UNESCAPED_UNICODE) }},
+            madreDomicilio: {{ json_encode($entrevista->madre_domicilio ?? '', JSON_UNESCAPED_UNICODE) }},
 
-            apoderadoDni: '{{ $entrevista->apoderado_dni ?? '' }}',
-            apoderadoNombres: '{{ addslashes($entrevista->apoderado_nombres ?? '') }}',
-            apoderadoTelefono: '{{ $entrevista->apoderado_telefono ?? '' }}',
-            apoderadoOcupacion: '{{ addslashes($entrevista->apoderado_ocupacion ?? '') }}',
-            apoderadoGradoEstudios: '{{ addslashes($entrevista->apoderado_grado_estudios ?? '') }}',
-            apoderadoDomicilio: '{{ addslashes($entrevista->apoderado_domicilio ?? '') }}',
-            apoderadoParentesco: '{{ addslashes($entrevista->apoderado_parentesco ?? '') }}',
+            apoderadoDni: {{ json_encode($entrevista->apoderado_dni ?? '', JSON_UNESCAPED_UNICODE) }},
+            apoderadoNombres: {{ json_encode($entrevista->apoderado_nombres ?? '', JSON_UNESCAPED_UNICODE) }},
+            apoderadoTelefono: {{ json_encode($entrevista->apoderado_telefono ?? '', JSON_UNESCAPED_UNICODE) }},
+            apoderadoOcupacion: {{ json_encode($entrevista->apoderado_ocupacion ?? '', JSON_UNESCAPED_UNICODE) }},
+            apoderadoGradoEstudios: {{ json_encode($entrevista->apoderado_grado_estudios ?? '', JSON_UNESCAPED_UNICODE) }},
+            apoderadoDomicilio: {{ json_encode($entrevista->apoderado_domicilio ?? '', JSON_UNESCAPED_UNICODE) }},
+            apoderadoParentesco: {{ json_encode($entrevista->apoderado_parentesco ?? '', JSON_UNESCAPED_UNICODE) }},
 
             // Respuestas cuestionario
-            respuestas: {{ json_encode($entrevista->respuestas_cuestionario ?? []) }},
-            hermanosDatos: {{ json_encode($entrevista->hermanos_datos ?? []) }},
-            conformidad: '{{ $entrevista->resultado_conformidad ?? '' }}',
-            fechaEntrevista: '{{ $entrevista->fecha_entrevista?->format('Y-m-d') ?? now()->toDateString() }}',
-            observaciones: '{{ addslashes($entrevista->observaciones ?? '') }}',
+            respuestas: {{ json_encode($entrevista->respuestas_cuestionario ?? [], JSON_UNESCAPED_UNICODE) }},
+            hermanosDatos: {{ json_encode($entrevista->hermanos_datos ?? [], JSON_UNESCAPED_UNICODE) }},
+            conformidad: {{ json_encode($entrevista->resultado_conformidad ?? '', JSON_UNESCAPED_UNICODE) }},
+            fechaEntrevista: {{ json_encode($entrevista->fecha_entrevista?->format('Y-m-d') ?? now()->toDateString(), JSON_UNESCAPED_UNICODE) }},
+            observaciones: {{ json_encode($entrevista->observaciones ?? '', JSON_UNESCAPED_UNICODE) }},
 
             // Rutas AJAX
             userId: {{ (int) Auth::id() }},
-            defaultGradoPrimaria: '{{ $gradosPrimaria->first()?->nombre ?? '1ro Primaria' }}',
-            defaultGradoSecundaria: '{{ $gradosSecundaria->first()?->nombre ?? '1ro Secundaria' }}',
-            storeUrl: '{{ $routeStore }}',
-            cerrarUrlTemplate: '{{ $routeCerrar }}',
-            editUrlTemplate: '{{ $routeEdit ?? '' }}',
-            buscarEstudiantesUrl: '{{ $routeBuscarEstudiantes }}',
-            backUrl: '{{ $routeBack }}',
-            csrfToken: '{{ csrf_token() }}',
-            csrfRefreshUrl: '{{ route('csrf.token') }}'
+            defaultGradoPrimaria: {{ json_encode($gradosPrimaria->first()?->nombre ?? '1ro Primaria', JSON_UNESCAPED_UNICODE) }},
+            defaultGradoSecundaria: {{ json_encode($gradosSecundaria->first()?->nombre ?? '1ro Secundaria', JSON_UNESCAPED_UNICODE) }},
+            storeUrl: {{ json_encode($routeStore, JSON_UNESCAPED_UNICODE) }},
+            cerrarUrlTemplate: {{ json_encode($routeCerrar, JSON_UNESCAPED_UNICODE) }},
+            editUrlTemplate: {{ json_encode($routeEdit ?? '', JSON_UNESCAPED_UNICODE) }},
+            buscarEstudiantesUrl: {{ json_encode($routeBuscarEstudiantes, JSON_UNESCAPED_UNICODE) }},
+            backUrl: {{ json_encode($routeBack, JSON_UNESCAPED_UNICODE) }},
+            csrfToken: {{ json_encode(csrf_token(), JSON_UNESCAPED_UNICODE) }},
+            csrfRefreshUrl: {{ json_encode(route('csrf.token'), JSON_UNESCAPED_UNICODE) }}
          })" x-init="initForm()">
 
         <!-- BARRA FLOTANTE DE ESTADO Y ACCIONES RÁPIDAS -->
@@ -1674,6 +1675,75 @@
             return val;
         };
 
+        const normalizarRespuestasIniciales = (raw) => {
+            const out = Object.assign({
+                num_hermanos: '',
+                vive_con: '',
+                hermanos_en_ie: '',
+                hermanos_en_ie_cantidad: '',
+                hermanos_en_ie_nombres: '',
+                acuerdo_comunion: '',
+                parroquia: '',
+                comunidad_zonal: '',
+                sacramento_bautizo: '',
+                sacramento_eucaristia: '',
+                sacramento_confirmacion: '',
+                eucaristia_importante: '',
+                eucaristia_por_que: '',
+                eucaristia_dia: '',
+                padres_casados: '',
+                estado_conyugal: '',
+                enfermedad: '',
+                conoce_diagnostico: '',
+                diagnostico_cual: '',
+                patria_potestad: '',
+                persona_dispuesta: '',
+                oblig_reuniones_aula: '',
+                oblig_atencion_padres: '',
+                oblig_escuela_padres: '',
+                oblig_eucaristia: '',
+                oblig_conservacion: '',
+                oblig_actividades_ie: '',
+                oblig_multa_apafa: '',
+                norma_horario: '',
+                norma_corte_cabello: '',
+                norma_cabello_trenzado: '',
+                norma_uniforme: '',
+                norma_asistencia: '',
+                compromiso_pago: '',
+                autoriza_comunicacion: '',
+                autoriza_fotos_videos: '',
+                autoriza_actividades: '',
+                autoriza_atencion_medica: '',
+                autoriza_regresa_solo: '',
+                recoge_nombre: '',
+                recoge_dni: '',
+                acuerdo_integracion_aulas: ''
+            }, (raw && !Array.isArray(raw)) ? raw : {});
+
+            const camposSiNo = [
+                'hermanos_en_ie', 'acuerdo_comunion', 'sacramento_bautizo', 'sacramento_eucaristia',
+                'sacramento_confirmacion', 'eucaristia_importante', 'padres_casados', 'enfermedad',
+                'conoce_diagnostico', 'oblig_reuniones_aula', 'oblig_atencion_padres', 'oblig_escuela_padres',
+                'oblig_eucaristia', 'oblig_conservacion', 'oblig_actividades_ie', 'oblig_multa_apafa',
+                'norma_horario', 'norma_corte_cabello', 'norma_cabello_trenzado', 'norma_uniforme',
+                'norma_asistencia', 'compromiso_pago', 'autoriza_comunicacion', 'autoriza_fotos_videos',
+                'autoriza_actividades', 'autoriza_atencion_medica', 'autoriza_regresa_solo',
+                'acuerdo_integracion_aulas'
+            ];
+            camposSiNo.forEach(k => {
+                if (out[k] === null || out[k] === undefined) {
+                    out[k] = '';
+                    return;
+                }
+                const norm = String(out[k]).trim().toLowerCase();
+                if (norm === 'si' || norm === 'sí') out[k] = 'Sí';
+                else if (norm === 'no') out[k] = 'No';
+                else if (norm === 'no aplica' || norm === 'n/a') out[k] = 'No aplica';
+            });
+            return out;
+        };
+
         return {
             init() {
                 window.entrevistaFormAnoLectivo = this.anoLectivo;
@@ -1733,50 +1803,7 @@
             apoderadoParentesco: config.apoderadoParentesco,
             apoderadoRol: '',
 
-            respuestas: Object.assign({
-                num_hermanos: '',
-                vive_con: '',
-                hermanos_en_ie: '',
-                hermanos_en_ie_cantidad: '',
-                hermanos_en_ie_nombres: '',
-                acuerdo_comunion: '',
-                parroquia: '',
-                comunidad_zonal: '',
-                sacramento_bautizo: '',
-                sacramento_eucaristia: '',
-                sacramento_confirmacion: '',
-                eucaristia_importante: '',
-                eucaristia_por_que: '',
-                eucaristia_dia: '',
-                padres_casados: '',
-                estado_conyugal: '',
-                enfermedad: '',
-                conoce_diagnostico: '',
-                diagnostico_cual: '',
-                patria_potestad: '',
-                persona_dispuesta: '',
-                oblig_reuniones_aula: '',
-                oblig_atencion_padres: '',
-                oblig_escuela_padres: '',
-                oblig_eucaristia: '',
-                oblig_conservacion: '',
-                oblig_actividades_ie: '',
-                oblig_multa_apafa: '',
-                norma_horario: '',
-                norma_corte_cabello: '',
-                norma_cabello_trenzado: '',
-                norma_uniforme: '',
-                norma_asistencia: '',
-                compromiso_pago: '',
-                autoriza_comunicacion: '',
-                autoriza_fotos_videos: '',
-                autoriza_actividades: '',
-                autoriza_atencion_medica: '',
-                autoriza_regresa_solo: '',
-                recoge_nombre: '',
-                recoge_dni: '',
-                acuerdo_integracion_aulas: ''
-            }, config.respuestas || {}),
+            respuestas: normalizarRespuestasIniciales(config.respuestas),
 
             hermanosDatos: config.hermanosDatos || [],
             conformidad: config.conformidad || '',
@@ -1948,6 +1975,7 @@
                         window.localStorage.removeItem(viejoClaveTab);
                     }
                 } catch (_) {}
+                this.limpiarTabToken();
                 if (config.editUrlTemplate && config.editUrlTemplate.includes('__ID__') && !window.location.pathname.includes('/editar')) {
                     try {
                         const newUrl = config.editUrlTemplate.replace('__ID__', nuevoId);
@@ -1980,8 +2008,12 @@
                         return false;
                     }
 
-                    // Solo restaurar automáticamente si quedó pendiente de sincronizar con el servidor
+                    // Solo restaurar automáticamente si quedó pendiente de sincronizar y no es más antiguo que el servidor
                     if (parsed.synced === true) return false;
+                    if (config.entrevistaId && config.serverUpdatedAt && parsed.localUpdatedAt && parsed.localUpdatedAt + 5000 < config.serverUpdatedAt) {
+                        window.localStorage.removeItem(key);
+                        return false;
+                    }
 
                     const s = parsed.snapshot;
                     const camposDirectos = [
@@ -1994,10 +2026,16 @@
                         'apoderadoRol', 'conformidad', 'fechaEntrevista', 'observaciones'
                     ];
                     camposDirectos.forEach(c => {
-                        if (s[c] !== undefined) this[c] = s[c];
+                        if (s[c] !== undefined && s[c] !== null && !(String(s[c]).trim() === '' && String(this[c] || '').trim() !== '')) {
+                            this[c] = s[c];
+                        }
                     });
                     if (s.respuestas && typeof s.respuestas === 'object') {
-                        this.respuestas = Object.assign({}, this.respuestas, s.respuestas);
+                        Object.entries(s.respuestas).forEach(([k, v]) => {
+                            if (v !== undefined && v !== null && !(String(v).trim() === '' && String(this.respuestas[k] || '').trim() !== '')) {
+                                this.respuestas[k] = v;
+                            }
+                        });
                     }
                     if (Array.isArray(s.hermanosDatos)) {
                         this.hermanosDatos = s.hermanosDatos;
@@ -2023,7 +2061,7 @@
 
                 // Parsear vive_con inicial si existe (compatible con listas del Excel)
                 if (this.respuestas.vive_con) {
-                    const partes = this.respuestas.vive_con.split(',').map(s => s.trim());
+                    const partes = String(this.respuestas.vive_con).split(/\s*(?:,|\by\b)\s*/i).map(s => s.trim()).filter(Boolean);
                     partes.forEach(p => {
                         const low = p.toLowerCase();
                         if (low === 'papá y mamá' || low === 'papa y mama') {
@@ -2034,9 +2072,9 @@
                         } else if (low === 'solo papá' || low === 'solo papa') {
                             if (!this.viveConSelected.includes('Papá')) this.viveConSelected.push('Papá');
                         } else {
-                            const existe = this.opcionesConvivencia.find(o => o.id === p);
+                            const existe = this.opcionesConvivencia.find(o => o.id.toLowerCase() === low || o.label.toLowerCase() === low);
                             if (existe) {
-                                if (!this.viveConSelected.includes(p)) this.viveConSelected.push(p);
+                                if (!this.viveConSelected.includes(existe.id)) this.viveConSelected.push(existe.id);
                             } else if (p) {
                                 if (!this.viveConSelected.includes('Otro')) this.viveConSelected.push('Otro');
                                 this.viveConOtro = p;
