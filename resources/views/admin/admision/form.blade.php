@@ -1675,6 +1675,7 @@
             entrevistaId: config.entrevistaId,
             anoLectivo: config.anoLectivo,
             nivel: config.nivel,
+            estadoEntrevistaActual: '{{ $entrevista->estado_entrevista ?? 'en_progreso' }}',
             backUrl: config.backUrl,
             mostrarErroresFaltantes: false,
             gradoPostula: config.gradoPostula,
@@ -2369,6 +2370,7 @@
 
             triggerAutosave() {
                 clearTimeout(this.debounceTimer);
+                if (this.isClosing) return;
                 this.debounceTimer = setTimeout(() => {
                     this.guardarProgresoAutomatico();
                 }, 1200);
@@ -2433,7 +2435,8 @@
                 this.isSaving = true;
 
                 try {
-                    const payload = this.prepararPayload('en_progreso');
+                    const estadoDestino = this.estadoEntrevistaActual === 'completada' ? 'completada' : 'en_progreso';
+                    const payload = this.prepararPayload(estadoDestino);
                     const res = await fetch(config.storeUrl, {
                         method: 'POST',
                         headers: {
@@ -2445,7 +2448,7 @@
                     });
 
                     const data = await res.json();
-                    if (data.success) {
+                    if (data.success && !this.isClosing) {
                         this.entrevistaId = data.entrevista_id;
                         this.lastSaved = data.saved_at || new Date().toLocaleTimeString();
                     }
@@ -2457,9 +2460,11 @@
             },
 
             async guardarProgresoManual() {
+                clearTimeout(this.debounceTimer);
                 this.isSaving = true;
                 try {
-                    const payload = this.prepararPayload('en_progreso');
+                    const estadoDestino = this.estadoEntrevistaActual === 'completada' ? 'completada' : 'en_progreso';
+                    const payload = this.prepararPayload(estadoDestino);
                     const res = await fetch(config.storeUrl, {
                         method: 'POST',
                         headers: {
@@ -2549,8 +2554,14 @@
                 });
                 if (!result.isConfirmed) return;
 
+                clearTimeout(this.debounceTimer);
                 this.isClosing = true;
                 try {
+                    let espera = 0;
+                    while (this.isSaving && espera < 60) {
+                        await new Promise(resolve => setTimeout(resolve, 80));
+                        espera++;
+                    }
                     const payload = this.prepararPayload('completada');
                     const cerrarUrl = this.entrevistaId
                         ? config.cerrarUrlTemplate.replace('__ID__', this.entrevistaId)
@@ -2568,6 +2579,7 @@
 
                     const data = await res.json();
                     if (data.success) {
+                        this.estadoEntrevistaActual = 'completada';
                         this.mostrarErroresFaltantes = false;
                         await Swal.fire({
                             icon: 'success',

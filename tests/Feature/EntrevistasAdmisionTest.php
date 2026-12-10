@@ -2018,4 +2018,89 @@ class EntrevistasAdmisionTest extends TestCase
         $resp->assertSee(':href="`${backUrl}?ano_postula=${anoLectivo}`"', false);
         $resp->assertDontSee(':href="`${config.backUrl}', false);
     }
+
+    public function test_docente_entrevistador_flujo_completo_sin_errores_ni_regresion_de_estado(): void
+    {
+        // 1. Acceso del docente entrevistador a crear, plantilla y buscador
+        $createResp = $this->actingAs($this->docenteUser1)->get(route('docente.admision.create'));
+        $createResp->assertStatus(200);
+        $createResp->assertSee(route('docente.admision.index'), false);
+
+        $searchResp = $this->actingAs($this->docenteUser1)->getJson(route('docente.admision.buscar-estudiantes', ['q' => 'aa']));
+        $searchResp->assertStatus(200);
+
+        // 2. Cierre directo sin borrador previo (entrevista_id = null pero estado_entrevista = 'completada')
+        $payload = [
+            'entrevista_id' => null,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '73112233',
+            'estudiante_nombres' => 'ELENA',
+            'estudiante_apellido_paterno' => 'QUISPE',
+            'estudiante_apellido_materno' => 'SOTO',
+            'estudiante_sexo' => 'F',
+            'padre_nombres' => 'LUIS QUISPE',
+            'apoderado_nombres' => 'LUIS QUISPE',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            'vive_con' => 'Papá, Mamá',
+            'hermanos_en_ie' => 'No',
+            'acuerdo_comunion' => 'Sí',
+            'sacramento_bautizo' => 'Sí',
+            'sacramento_eucaristia' => 'Sí',
+            'eucaristia_importante' => 'Sí',
+            'padres_casados' => 'Sí',
+            'enfermedad' => 'No',
+            'norma_horario' => 'Sí',
+            'norma_cabello_trenzado' => 'Sí',
+            'norma_uniforme' => 'Sí',
+            'norma_asistencia' => 'Sí',
+            'compromiso_pago' => 'Sí',
+            'oblig_reuniones_aula' => 'Sí',
+            'oblig_atencion_padres' => 'Sí',
+            'oblig_escuela_padres' => 'Sí',
+            'oblig_conservacion' => 'Sí',
+            'oblig_multa_apafa' => 'Sí',
+            'acuerdo_integracion_aulas' => 'Sí',
+            'autoriza_comunicacion' => 'Sí',
+            'autoriza_fotos_videos' => 'Sí',
+            'autoriza_atencion_medica' => 'Sí',
+            'autoriza_regresa_solo' => 'Sí',
+        ];
+
+        $closeDirect = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), $payload);
+        $closeDirect->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'estado_entrevista' => 'completada',
+            ]);
+        $this->assertStringContainsString('/docente/admision', $closeDirect->json('redirect'));
+
+        $entId = $closeDirect->json('entrevista_id');
+        $ent = EntrevistaAdmision::findOrFail($entId);
+        $this->assertEquals('completada', $ent->estado_entrevista);
+        $this->assertEquals($this->docenteUser1->id, $ent->docente_entrevistador_id);
+
+        // 3. Si el docente edita su entrevista completada y entra autoguardado, NO debe degradarla a en_progreso
+        $this->actingAs($this->docenteUser1)->get(route('docente.admision.edit', $ent))->assertStatus(200);
+        $autosavePost = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), array_merge($payload, [
+            'entrevista_id' => $ent->id,
+            'estado_entrevista' => 'en_progreso',
+            'observaciones' => 'Observación agregada tras editar',
+        ]));
+        $autosavePost->assertStatus(200)->assertJson(['estado_entrevista' => 'completada']);
+        $this->assertEquals('completada', $ent->fresh()->estado_entrevista);
+
+        // 4. Listado docente muestra filtro Completada y opción Editar
+        $indexDoc = $this->actingAs($this->docenteUser1)->get(route('docente.admision.index', ['ano_postula' => 2027, 'estado' => 'completada']));
+        $indexDoc->assertStatus(200);
+        $indexDoc->assertSee('QUISPE');
+        $indexDoc->assertSee(route('docente.admision.edit', $ent), false);
+
+        // 5. Otro docente no puede editar, guardar ni cerrar la ficha ajena
+        $this->actingAs($this->docenteUser2)->get(route('docente.admision.edit', $ent))->assertStatus(403);
+        $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.guardar-en-linea'), ['entrevista_id' => $ent->id])->assertStatus(403);
+        $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.cerrar', $ent), $payload)->assertStatus(403);
+    }
 }

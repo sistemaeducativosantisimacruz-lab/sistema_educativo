@@ -180,6 +180,8 @@
                         <label class="block text-xs font-medium text-gray-600 mb-1">Estado</label>
                         <select name="estado" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                             <option value="">Todos</option>
+                            <option value="en_progreso" {{ request('estado') === 'en_progreso' ? 'selected' : '' }}>En Progreso (Borrador)</option>
+                            <option value="completada" {{ request('estado') === 'completada' ? 'selected' : '' }}>Completada</option>
                             <option value="nuevo_ingresante" {{ request('estado') === 'nuevo_ingresante' ? 'selected' : '' }}>Nuevo Ingresante</option>
                             <option value="matriculado" {{ request('estado') === 'matriculado' ? 'selected' : '' }}>Matriculado</option>
                         </select>
@@ -302,6 +304,10 @@
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                                 </svg>
                                                 Continuar
+                                            </a>
+                                        @elseif($entrevista->estado !== 'matriculado')
+                                            <a href="{{ route('docente.admision.edit', $entrevista) }}" class="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition" title="Editar ficha de entrevista">
+                                                Editar
                                             </a>
                                         @endif
 

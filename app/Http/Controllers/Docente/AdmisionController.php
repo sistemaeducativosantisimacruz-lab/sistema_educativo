@@ -280,37 +280,51 @@ class AdmisionController extends Controller
     }
 
     /**
-     * Guarda el progreso (borrador / autoguardado) de la entrevista en línea.
+     * Guarda el progreso (borrador / autoguardado) o registro final sin borrador previo de la entrevista en línea.
      */
     public function guardarEnLinea(Request $request, EntrevistaImportService $service)
     {
         $docenteId = auth()->id();
         $entrevistaId = $request->entrevista_id ? (int) $request->entrevista_id : null;
+        $estadoSolicitado = $request->input('estado_entrevista') === 'completada' ? 'completada' : 'en_progreso';
 
         if ($entrevistaId) {
             $existente = EntrevistaAdmision::findOrFail($entrevistaId);
             if ($existente->docente_entrevistador_id !== $docenteId) {
                 abort(403, 'No tiene permiso para modificar esta ficha.');
             }
+            if ($existente->estaCompletada()) {
+                $estadoSolicitado = 'completada';
+            }
         }
 
         try {
-            $entrevista = $service->guardarEntrevistaEnLinea($request->all(), $docenteId, $entrevistaId, 'en_progreso');
+            $entrevista = $service->guardarEntrevistaEnLinea($request->all(), $docenteId, $entrevistaId, $estadoSolicitado);
 
             session(['filtro_ano_postula_docente' => (string) $entrevista->ano_lectivo_postula]);
 
-            return response()->json([
+            $payload = [
                 'success' => true,
                 'entrevista_id' => $entrevista->id,
                 'ano_lectivo_postula' => $entrevista->ano_lectivo_postula,
                 'estado_entrevista' => $entrevista->estado_entrevista,
                 'saved_at' => now()->format('H:i:s'),
-                'mensaje' => 'Progreso guardado automáticamente.',
-            ]);
+                'mensaje' => $estadoSolicitado === 'completada'
+                    ? "¡Entrevista de {$entrevista->nombre_completo_estudiante} registrada y cerrada exitosamente!"
+                    : 'Progreso guardado automáticamente.',
+            ];
+
+            if ($estadoSolicitado === 'completada') {
+                $payload['redirect'] = route('docente.admision.index', ['ano_postula' => $entrevista->ano_lectivo_postula]);
+            }
+
+            return response()->json($payload);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'mensaje' => 'Error al guardar progreso: ' . $e->getMessage(),
+                'mensaje' => $estadoSolicitado === 'completada'
+                    ? $e->getMessage()
+                    : 'Error al guardar progreso: ' . $e->getMessage(),
             ], 422);
         }
     }
