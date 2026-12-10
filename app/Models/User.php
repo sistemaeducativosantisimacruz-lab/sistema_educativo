@@ -146,6 +146,10 @@ class User extends Authenticatable implements MustVerifyEmail
         if ($this->role?->nombre === 'admin') {
             return true;
         }
+        if ($this->isDirectivo()) {
+            $directivo = $this->directivoActivo();
+            return (bool) ($directivo && $directivo->es_entrevistador);
+        }
         return (bool) ($this->docente?->es_entrevistador);
     }
 

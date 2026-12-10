@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AnoLectivo;
 use App\Models\Apoderado;
 use App\Models\Bimestre;
+use App\Models\Directivo;
 use App\Models\Docente;
 use App\Models\EntrevistaAdmision;
 use App\Models\Estudiante;
@@ -64,6 +65,21 @@ class EntrevistasAdmisionTest extends TestCase
             $table->string('apellido_paterno')->nullable();
             $table->string('apellido_materno')->nullable();
             $table->string('nombres')->nullable();
+            $table->boolean('es_entrevistador')->default(false);
+            $table->timestamps();
+        });
+
+        Schema::create('directivos', function (Blueprint $table) {
+            $table->id();
+            $table->string('dni', 8)->unique();
+            $table->string('nombres', 100);
+            $table->string('apellidos', 100);
+            $table->string('cargo', 60);
+            $table->string('telefono', 20)->nullable();
+            $table->string('direccion', 255)->nullable();
+            $table->string('email', 100)->nullable();
+            $table->foreignId('user_id')->nullable();
+            $table->boolean('activo')->default(true);
             $table->boolean('es_entrevistador')->default(false);
             $table->timestamps();
         });
@@ -2192,5 +2208,103 @@ class EntrevistasAdmisionTest extends TestCase
 
         $closeResp->assertStatus(200)->assertJson(['success' => true]);
         $this->assertSame('completada', $ent->fresh()->estado_entrevista);
+    }
+
+    public function test_directivos_activos_aparecen_para_asignar_rol_y_pueden_entrevistar_si_se_les_habilita(): void
+    {
+        $directivoRole = Role::create(['nombre' => 'directivo', 'descripcion' => 'Directivo']);
+
+        $subPrimariaUser = User::create([
+            'name' => 'MARINA RUIDIAZ JUAREZ',
+            'email' => 'marina@santacruz.edu.pe',
+            'dni' => '03367079',
+            'password' => bcrypt('03367079'),
+            'role_id' => $directivoRole->id,
+            'must_change_password' => false,
+        ]);
+        $subPrimaria = Directivo::create([
+            'dni' => '03367079',
+            'nombres' => 'MARINA',
+            'apellidos' => 'RUIDIAZ JUAREZ',
+            'cargo' => Directivo::CARGO_SUBDIRECTOR_PRIMARIA,
+            'user_id' => $subPrimariaUser->id,
+            'activo' => true,
+            'es_entrevistador' => false,
+        ]);
+
+        $directoraUser = User::create([
+            'name' => 'ROSA DIRECTORA',
+            'email' => 'directora@santacruz.edu.pe',
+            'dni' => '04455667',
+            'password' => bcrypt('04455667'),
+            'role_id' => $directivoRole->id,
+            'must_change_password' => false,
+        ]);
+        $directora = Directivo::create([
+            'dni' => '04455667',
+            'nombres' => 'ROSA',
+            'apellidos' => 'DIRECTORA',
+            'cargo' => Directivo::CARGO_DIRECTOR,
+            'user_id' => $directoraUser->id,
+            'activo' => true,
+            'es_entrevistador' => false,
+        ]);
+
+        // 1. En el listado de admisión del admin deben aparecer los directivos registrados para asignar rol
+        $indexAdmin = $this->actingAs($this->adminUser)->get(route('admin.admision.index'));
+        $indexAdmin->assertStatus(200);
+        $indexAdmin->assertSee('RUIDIAZ JUAREZ, MARINA');
+        $indexAdmin->assertSee('Subdirector(a) de Primaria');
+        $indexAdmin->assertSee('DIRECTORA, ROSA');
+        $indexAdmin->assertSee('Director(a)');
+
+        // 2. Sin rol entrevistador activo, la subdirectora NO puede crear/guardar entrevistas (403)
+        $this->actingAs($subPrimariaUser)->get(route('admin.admision.index'))
+            ->assertStatus(200)
+            ->assertDontSee('Llenar Entrevista en Línea')
+            ->assertDontSee('Asignar Rol de Entrevistador');
+        $this->actingAs($subPrimariaUser)->get(route('admin.admision.create'))->assertStatus(403);
+        $this->actingAs($subPrimariaUser)->postJson(route('admin.admision.directivos.toggle', $subPrimaria))->assertStatus(403);
+
+        // 3. El admin asigna el rol de entrevistador a la Subdirectora de Primaria
+        $toggleResp = $this->actingAs($this->adminUser)->postJson(route('admin.admision.directivos.toggle', $subPrimaria));
+        $toggleResp->assertStatus(200)->assertJson([
+            'success' => true,
+            'directivo_id' => $subPrimaria->id,
+            'es_entrevistador' => true,
+        ]);
+        $this->assertTrue((bool) $subPrimaria->fresh()->es_entrevistador);
+        $this->assertTrue($subPrimariaUser->fresh()->esEntrevistador());
+
+        // 4. Ya habilitada, ve los botones para entrevistar, crea borrador y lo cierra, sin obtener botones exclusivos de admin
+        $indexDir = $this->actingAs($subPrimariaUser->fresh())->get(route('admin.admision.index'));
+        $indexDir->assertStatus(200)
+            ->assertSee('Llenar Entrevista en Línea')
+            ->assertSee('Importar Entrevistas')
+            ->assertDontSee('Asignar Rol de Entrevistador');
+
+        $this->actingAs($subPrimariaUser->fresh())->get(route('admin.admision.create'))->assertStatus(200);
+
+        $saveDir = $this->actingAs($subPrimariaUser->fresh())->postJson(route('admin.admision.guardar-en-linea'), [
+            'entrevista_id' => null,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '75544332',
+            'estudiante_nombres' => 'CAMILA',
+            'estudiante_apellido_paterno' => 'TORRES',
+            'estudiante_apellido_materno' => 'RUIZ',
+            'estudiante_sexo' => 'F',
+            'padre_nombres' => 'JORGE TORRES',
+            'apoderado_nombres' => 'JORGE TORRES',
+            'estado_entrevista' => 'en_progreso',
+        ]);
+        $saveDir->assertStatus(200)->assertJson(['success' => true]);
+
+        $ent = EntrevistaAdmision::findOrFail($saveDir->json('entrevista_id'));
+        $this->assertSame($subPrimariaUser->id, $ent->docente_entrevistador_id);
+
+        // No puede matricular ni eliminar fichas (acciones exclusivas de admin)
+        $this->actingAs($subPrimariaUser->fresh())->delete(route('admin.admision.destroy', $ent))->assertStatus(403);
     }
 }

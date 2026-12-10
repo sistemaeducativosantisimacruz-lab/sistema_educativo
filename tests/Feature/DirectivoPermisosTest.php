@@ -56,6 +56,7 @@ class DirectivoPermisosTest extends TestCase
             $table->string('email', 100)->nullable();
             $table->foreignId('user_id')->nullable();
             $table->boolean('activo')->default(true);
+            $table->boolean('es_entrevistador')->default(false);
             $table->timestamps();
         });
 

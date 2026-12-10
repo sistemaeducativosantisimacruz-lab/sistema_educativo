@@ -68,12 +68,21 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
     // Mensualidades (Lectura)
     Route::get('mensualidades', [MensualidadController::class, 'index'])->name('mensualidades.index');
 
-    // Admisión (Lectura)
+    // Admisión (Lectura + Entrevista para Admin o Directivo con rol entrevistador)
     Route::prefix('admision')->name('admision.')->group(function () {
         Route::get('/', [AdmisionController::class, 'index'])->name('index');
         Route::get('/buscar-estudiantes', [AdmisionController::class, 'buscarEstudiantes'])->name('buscar-estudiantes');
         Route::get('/plantilla', [AdmisionController::class, 'descargarPlantilla'])->name('plantilla');
         Route::get('/descargar-consolidado', [AdmisionController::class, 'descargarConsolidado'])->name('descargar_consolidado');
+
+        Route::middleware('entrevistador')->group(function () {
+            Route::get('/entrevista/crear', [AdmisionController::class, 'create'])->name('create');
+            Route::get('/entrevista/{entrevista}/editar', [AdmisionController::class, 'edit'])->name('edit');
+            Route::post('/entrevista/guardar', [AdmisionController::class, 'guardarEnLinea'])->name('guardar-en-linea');
+            Route::post('/entrevista/{entrevista}/cerrar', [AdmisionController::class, 'cerrarEntrevista'])->name('cerrar');
+            Route::post('/importar', [AdmisionController::class, 'importar'])->name('importar');
+        });
+
         Route::get('/{entrevista}', [AdmisionController::class, 'show'])->name('show');
     });
 
@@ -147,15 +156,11 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         Route::post('mensualidades/generar', [MensualidadController::class, 'generar'])->name('mensualidades.generar');
         Route::post('mensualidades/masivo', [MensualidadController::class, 'actualizarMasivo'])->name('mensualidades.masivo');
 
-        // Admisión (Escritura)
+        // Admisión (Escritura exclusiva Admin)
         Route::prefix('admision')->name('admision.')->group(function () {
-            Route::get('/entrevista/crear', [AdmisionController::class, 'create'])->name('create');
-            Route::get('/entrevista/{entrevista}/editar', [AdmisionController::class, 'edit'])->name('edit');
-            Route::post('/entrevista/guardar', [AdmisionController::class, 'guardarEnLinea'])->name('guardar-en-linea');
-            Route::post('/entrevista/{entrevista}/cerrar', [AdmisionController::class, 'cerrarEntrevista'])->name('cerrar');
-            Route::post('/importar', [AdmisionController::class, 'importar'])->name('importar');
             Route::post('/matricular-continuidad', [AdmisionController::class, 'matricularContinuidadMasivo'])->name('matricular-continuidad');
             Route::post('/docentes/{docente}/toggle-entrevistador', [AdmisionController::class, 'toggleEntrevistador'])->name('docentes.toggle');
+            Route::post('/directivos/{directivo}/toggle-entrevistador', [AdmisionController::class, 'toggleDirectivoEntrevistador'])->name('directivos.toggle');
             Route::post('/{entrevista}/matricular', [AdmisionController::class, 'matricular'])->name('matricular');
             Route::delete('/{entrevista}', [AdmisionController::class, 'destroy'])->name('destroy');
         });

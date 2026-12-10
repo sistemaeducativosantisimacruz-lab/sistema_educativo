@@ -32,12 +32,14 @@ class Directivo extends Model
         'email',
         'user_id',
         'activo',
+        'es_entrevistador',
     ];
 
     protected function casts(): array
     {
         return [
             'activo' => 'boolean',
+            'es_entrevistador' => 'boolean',
         ];
     }
 

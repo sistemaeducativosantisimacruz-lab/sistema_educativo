@@ -47,7 +47,7 @@
                     </div>
                 </div>
 
-                @if(auth()->user()->puedeEditar())
+                @if(auth()->user()->esEntrevistador())
                 <!-- Botón Llenar Entrevista en Línea -->
                 <a href="{{ route('admin.admision.create') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-200 transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -55,7 +55,9 @@
                     </svg>
                     Llenar Entrevista en Línea
                 </a>
+                @endif
 
+                @if(auth()->user()->puedeEditar())
                 <!-- Botón Asignar Rol de Entrevistador -->
                 <button x-data @click="window.dispatchEvent(new CustomEvent('open-entrevistadores-modal'))" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
                     <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -63,7 +65,9 @@
                     </svg>
                     Asignar Rol de Entrevistador
                 </button>
+                @endif
 
+                @if(auth()->user()->esEntrevistador())
                 <!-- Botón Subir Entrevistas -->
                 <button x-data @click="window.dispatchEvent(new CustomEvent('open-import-modal'))" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 focus:bg-indigo-700 active:bg-indigo-900 shadow-sm transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -86,18 +90,35 @@
         bimestresCerrados: {{ $bimestresCerrados }},
         bimestresTotal: {{ $bimestresTotal }},
         anoActivoAnio: '{{ $anoActivo ? $anoActivo->anio : '' }}',
-        docentesList: {{ json_encode($docentesParaAsignar->map(fn($d) => [
-            'id' => $d->id,
-            'dni' => $d->dni ?: '',
-            'nombre_completo' => $d->nombre_completo,
-            'nivel' => $d->nivel ?: 'General',
-            'es_entrevistador' => (bool)$d->es_entrevistador,
-            'updating' => false,
-        ])) }},
+        docentesList: {{ json_encode(
+            auth()->user()->puedeEditar()
+                ? ($directivosParaAsignar ?? collect())->map(fn($dir) => [
+                    'key' => 'directivo-' . $dir->id,
+                    'id' => $dir->id,
+                    'tipo' => 'directivo',
+                    'dni' => $dir->dni ?: '',
+                    'nombre_completo' => $dir->nombre_completo,
+                    'nivel' => $dir->cargo ?: 'Directivo',
+                    'es_entrevistador' => (bool)$dir->es_entrevistador,
+                    'toggle_url' => route('admin.admision.directivos.toggle', $dir),
+                    'updating' => false,
+                ])->concat($docentesParaAsignar->map(fn($d) => [
+                    'key' => 'docente-' . $d->id,
+                    'id' => $d->id,
+                    'tipo' => 'docente',
+                    'dni' => $d->dni ?: '',
+                    'nombre_completo' => $d->nombre_completo,
+                    'nivel' => $d->nivel ?: 'General',
+                    'es_entrevistador' => (bool)$d->es_entrevistador,
+                    'toggle_url' => route('admin.admision.docentes.toggle', $d),
+                    'updating' => false,
+                ]))->values()
+                : []
+        ) }},
         async toggleDocente(docente) {
             docente.updating = true;
             try {
-                const res = await fetch(`{{ url('admin/admision/docentes') }}/${docente.id}/toggle-entrevistador`, {
+                const res = await fetch(docente.toggle_url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -128,7 +149,8 @@
             const s = this.searchDocente.toLowerCase();
             return this.docentesList.filter(d => 
                 (d.nombre_completo && d.nombre_completo.toLowerCase().includes(s)) ||
-                (d.dni && d.dni.toLowerCase().includes(s))
+                (d.dni && d.dni.toLowerCase().includes(s)) ||
+                (d.nivel && d.nivel.toLowerCase().includes(s))
             );
         },
         get totalEntrevistadores() {
@@ -613,7 +635,7 @@
 
                                     <!-- Acciones -->
                                     <td class="px-5 py-4 text-right space-x-1.5">
-                                        @if(auth()->user()->puedeEditar())
+                                        @if(auth()->user()->puedeEditar() || (auth()->user()->esEntrevistador() && $entrevista->docente_entrevistador_id === auth()->id()))
                                             <!-- Continuar o Editar -->
                                             @if($entrevista->esBorrador())
                                                 <a href="{{ route('admin.admision.edit', $entrevista) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500 text-white rounded-lg text-xs font-bold hover:bg-amber-600 shadow-sm transition" title="Continuar llenando la ficha">
@@ -808,8 +830,9 @@
                                         <p class="text-[11px] text-gray-500 mt-1">Indique si las fichas corresponden al año lectivo en curso ({{ (int) $anoActual }}) o a postulación/continuidad del siguiente año ({{ (int) ($anoActual + 1) }}).</p>
                                     </div>
 
+                                    @if(auth()->user()->puedeEditar())
                                     <div>
-                                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Docente Entrevistador (Opcional)</label>
+                                        <label class="block text-xs font-semibold text-gray-700 uppercase mb-1">Entrevistador (Opcional)</label>
                                         <select x-ref="docenteSelect" name="docente_id" class="w-full text-sm rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                                             <option value="">-- Registrar como Administrador Actual --</option>
                                             @foreach($docentes as $docente)
@@ -818,6 +841,9 @@
                                         </select>
                                         <p class="text-[11px] text-gray-500 mt-1">Si no se especifica, se asignará a su usuario administrador.</p>
                                     </div>
+                                    @else
+                                    <input type="hidden" x-ref="docenteSelect" name="docente_id" value="">
+                                    @endif
 
                                     <div>
                                         <div class="flex items-center justify-between mb-1">
@@ -1050,7 +1076,8 @@
                 </div>
             </div>
 
-            <!-- MODAL: Asignar Rol de Entrevistador a Docentes -->
+            @if(auth()->user()->puedeEditar())
+            <!-- MODAL: Asignar Rol de Entrevistador a Docentes y Directivos -->
             <div x-show="showEntrevistadoresModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
                 <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
                     <div x-show="showEntrevistadoresModal" @click="showEntrevistadoresModal = false" class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity" aria-hidden="true"></div>
@@ -1068,7 +1095,7 @@
                                         Asignar Rol de Entrevistador
                                     </h3>
                                     <p class="text-xs text-gray-500 mt-0.5">
-                                        Solo los docentes con este rol activo podrán ver la opción de <strong>Admisión 2027</strong> en su panel y subir fichas.
+                                        Los docentes y directivos con este rol activo podrán registrar y llenar fichas de entrevista en <strong>Admisión</strong>.
                                     </p>
                                 </div>
                                 <button type="button" @click="showEntrevistadoresModal = false" class="text-gray-400 hover:text-gray-600 text-2xl font-light">&times;</button>
@@ -1083,7 +1110,7 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                                             </svg>
                                         </div>
-                                        <input type="text" x-model="searchDocente" placeholder="Buscar docente por nombre o DNI..." class="w-full pl-9 text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                                        <input type="text" x-model="searchDocente" placeholder="Buscar por nombre, DNI o cargo (Directora, Subdirectora, Primaria, Secundaria)..." class="w-full pl-9 text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
@@ -1094,20 +1121,26 @@
                                 </div>
                             </div>
 
-                            <!-- Docentes List -->
+                            <!-- Docentes y Directivos List -->
                             <div class="px-6 py-2 max-h-[55vh] overflow-y-auto divide-y divide-gray-100">
-                                <template x-for="docente in filteredDocentes" :key="docente.id">
+                                <template x-for="docente in filteredDocentes" :key="docente.key">
                                     <div class="py-3 flex items-center justify-between gap-3 hover:bg-gray-50/75 rounded-lg px-2 transition">
                                         <div class="flex items-center gap-3">
-                                            <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs" :class="docente.es_entrevistador ? 'bg-indigo-100 text-indigo-700 border border-indigo-200' : 'bg-gray-100 text-gray-600'">
+                                            <div class="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs"
+                                                 :class="docente.es_entrevistador ? 'bg-indigo-100 text-indigo-700 border border-indigo-200' : (docente.tipo === 'directivo' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-gray-100 text-gray-600')">
                                                 <span x-text="docente.nombre_completo.substring(0, 2).toUpperCase()"></span>
                                             </div>
                                             <div>
-                                                <p class="text-xs font-bold text-gray-900" x-text="docente.nombre_completo"></p>
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <p class="text-xs font-bold text-gray-900" x-text="docente.nombre_completo"></p>
+                                                    <span x-show="docente.tipo === 'directivo'" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                        Directivo
+                                                    </span>
+                                                </div>
                                                 <div class="flex items-center gap-2 mt-0.5">
                                                     <span class="text-[11px] font-mono text-gray-500" x-text="`DNI: ${docente.dni || 'Sin DNI'}`"></span>
                                                     <span class="text-gray-300">·</span>
-                                                    <span class="text-[11px] text-gray-500 capitalize" x-text="docente.nivel"></span>
+                                                    <span class="text-[11px] text-gray-500" :class="docente.tipo === 'docente' ? 'capitalize' : 'font-semibold text-gray-700'" x-text="docente.nivel"></span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1131,7 +1164,7 @@
 
                                 <template x-if="filteredDocentes.length === 0">
                                     <div class="py-8 text-center text-xs text-gray-500">
-                                        No se encontraron docentes con ese nombre o DNI.
+                                        No se encontraron docentes o directivos con ese criterio.
                                     </div>
                                 </template>
                             </div>
@@ -1149,6 +1182,7 @@
                     </div>
                 </div>
             </div>
+            @endif
 
             <!-- MODAL DE FILTRO PARA DESCARGAR CONSOLIDADO -->
             <div x-data="{

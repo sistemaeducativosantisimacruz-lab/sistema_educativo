@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AnoLectivo;
 use App\Models\Bimestre;
+use App\Models\Directivo;
 use App\Models\Docente;
 use App\Models\EntrevistaAdmision;
 use App\Models\GradoSeccion;
@@ -183,7 +184,7 @@ class AdmisionController extends Controller
                 fn ($a, $b) => $a->seccion->nombre <=> $b->seccion->nombre,
             ]);
 
-        $docentes = User::whereHas('role', fn ($q) => $q->where('nombre', 'docente'))
+        $docentes = User::whereHas('role', fn ($q) => $q->whereIn('nombre', ['docente', 'directivo']))
             ->orderBy('name')
             ->get();
 
@@ -195,6 +196,14 @@ class AdmisionController extends Controller
         $docentesParaAsignar = Docente::with('user')
             ->orderBy('apellido_paterno')
             ->orderBy('apellido_materno')
+            ->orderBy('nombres')
+            ->get();
+
+        $directivosParaAsignar = Directivo::with('user')
+            ->where('activo', true)
+            ->whereIn('cargo', Directivo::CARGOS)
+            ->orderByRaw("CASE cargo WHEN 'Director(a)' THEN 1 WHEN 'Subdirector(a) de Primaria' THEN 2 WHEN 'Subdirector(a) de Secundaria' THEN 3 ELSE 4 END")
+            ->orderBy('apellidos')
             ->orderBy('nombres')
             ->get();
 
@@ -215,6 +224,7 @@ class AdmisionController extends Controller
             'gradoSecciones',
             'docentes',
             'docentesParaAsignar',
+            'directivosParaAsignar',
             'gradosPostulaDisponibles',
             'todosLosAnos',
             'totalContinuidadElegible',
@@ -381,7 +391,9 @@ class AdmisionController extends Controller
             return back()->with('error', 'Debe seleccionar al menos un archivo Excel de entrevista para procesar.');
         }
 
-        $docenteId = $request->filled('docente_id') ? (int) $request->docente_id : auth()->id();
+        $docenteId = (auth()->user()->isAdmin() && $request->filled('docente_id'))
+            ? (int) $request->docente_id
+            : auth()->id();
         $anoPostula = (int) $request->ano_postula;
 
         $procesados = 0;
@@ -436,7 +448,11 @@ class AdmisionController extends Controller
             return response()->json($entrevista);
         }
 
-        return redirect()->route('admin.admision.edit', $entrevista);
+        if (auth()->user()->puedeEditar() || (auth()->user()->esEntrevistador() && $entrevista->docente_entrevistador_id === auth()->id())) {
+            return redirect()->route('admin.admision.edit', $entrevista);
+        }
+
+        return redirect()->route('admin.admision.index');
     }
 
     /**
@@ -537,6 +553,32 @@ class AdmisionController extends Controller
     }
 
     /**
+     * Alterna la asignación del rol de entrevistador para un directivo registrado y activo.
+     */
+    public function toggleDirectivoEntrevistador(Request $request, Directivo $directivo)
+    {
+        $directivo->update([
+            'es_entrevistador' => !$directivo->es_entrevistador,
+        ]);
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'directivo_id' => $directivo->id,
+                'es_entrevistador' => (bool) $directivo->es_entrevistador,
+                'nombre' => $directivo->nombre_completo,
+                'mensaje' => $directivo->es_entrevistador
+                    ? "Rol de entrevistador asignado a {$directivo->nombre_completo}."
+                    : "Rol de entrevistador revocado a {$directivo->nombre_completo}.",
+            ]);
+        }
+
+        return back()->with('success', $directivo->es_entrevistador
+            ? "Rol de entrevistador asignado a {$directivo->nombre_completo}."
+            : "Rol de entrevistador revocado a {$directivo->nombre_completo}.");
+    }
+
+    /**
      * Búsqueda en vivo de estudiantes existentes (para autocompletar paso de grado o hermanos).
      */
     public function buscarEstudiantes(Request $request, EntrevistaImportService $service)
@@ -551,7 +593,8 @@ class AdmisionController extends Controller
     public function create(Request $request)
     {
         $anoActual = AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
-        $nivel = $request->get('nivel', 'primaria');
+        $nivelDefault = auth()->user()->nivelPermitidoDirectivo() ?? 'primaria';
+        $nivel = $request->get('nivel', $nivelDefault);
         $gradosPrimaria = \App\Models\Grado::where('nivel', 'primaria')->orderBy('orden')->get();
         $gradosSecundaria = \App\Models\Grado::where('nivel', 'secundaria')->orderBy('orden')->get();
         $docentes = User::whereHas('role', fn ($q) => $q->where('nombre', 'docente'))->orderBy('name')->get();
@@ -583,6 +626,10 @@ class AdmisionController extends Controller
      */
     public function edit(EntrevistaAdmision $entrevista)
     {
+        if (!auth()->user()->isAdmin() && $entrevista->docente_entrevistador_id !== auth()->id()) {
+            abort(403, 'No tiene autorización para editar esta ficha de entrevista.');
+        }
+
         $anoActual = AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
         $nivel = $entrevista->nivel;
         $gradosPrimaria = \App\Models\Grado::where('nivel', 'primaria')->orderBy('orden')->get();
@@ -606,13 +653,17 @@ class AdmisionController extends Controller
      */
     public function guardarEnLinea(Request $request, EntrevistaImportService $service)
     {
-        $docenteId = $request->docente_id ?: auth()->id();
+        $esAdmin = auth()->user()->isAdmin();
+        $docenteId = ($esAdmin && $request->filled('docente_id')) ? (int) $request->docente_id : auth()->id();
         $entrevistaId = $request->entrevista_id ? (int) $request->entrevista_id : null;
         $estadoSolicitado = $request->input('estado_entrevista') === 'completada' ? 'completada' : 'en_progreso';
 
         if ($entrevistaId) {
-            $existente = EntrevistaAdmision::find($entrevistaId);
-            if ($existente && $existente->estaCompletada()) {
+            $existente = EntrevistaAdmision::findOrFail($entrevistaId);
+            if (!$esAdmin && $existente->docente_entrevistador_id !== auth()->id()) {
+                abort(403, 'No tiene permiso para modificar esta ficha.');
+            }
+            if ($existente->estaCompletada()) {
                 $estadoSolicitado = 'completada';
             }
         }
@@ -654,7 +705,11 @@ class AdmisionController extends Controller
      */
     public function cerrarEntrevista(Request $request, EntrevistaAdmision $entrevista, EntrevistaImportService $service)
     {
-        $docenteId = $request->docente_id ?: auth()->id();
+        $esAdmin = auth()->user()->isAdmin();
+        if (!$esAdmin && $entrevista->docente_entrevistador_id !== auth()->id()) {
+            abort(403, 'No tiene permiso para cerrar esta ficha.');
+        }
+        $docenteId = ($esAdmin && $request->filled('docente_id')) ? (int) $request->docente_id : auth()->id();
 
         try {
             $entrevista = $service->guardarEntrevistaEnLinea($request->all(), $docenteId, $entrevista->id, 'completada');
