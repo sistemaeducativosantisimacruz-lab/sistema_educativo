@@ -39,8 +39,9 @@
         <div>
             <x-input-label for="email" :value="__('Correo Electrónico')" />
             @php
-                $isDefault = $user->email === $user->dni || !str_contains($user->email, '@') || str_ends_with($user->email, '@sistema.edu') || str_ends_with($user->email, '@sistema.edu.pe');
-                $displayEmail = $isDefault ? '' : $user->email;
+                $userEmail = (string) ($user->email ?? '');
+                $isDefault = $userEmail === '' || $userEmail === $user->dni || !str_contains($userEmail, '@') || str_ends_with($userEmail, '@sistema.edu') || str_ends_with($userEmail, '@sistema.edu.pe');
+                $displayEmail = $isDefault ? '' : $userEmail;
             @endphp
             <div class="relative">
                 <x-text-input id="email" name="email" type="email" class="mt-1 block w-full pr-10" :value="old('email', $displayEmail)" autocomplete="username" />

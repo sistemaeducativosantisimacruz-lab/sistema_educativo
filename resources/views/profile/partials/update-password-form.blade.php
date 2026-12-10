@@ -15,7 +15,8 @@
 
         @php
             $user = auth()->user();
-            $isDefaultEmail = $user->email === $user->dni || !str_contains($user->email, '@') || str_ends_with($user->email, '@sistema.edu') || str_ends_with($user->email, '@sistema.edu.pe');
+            $userEmail = (string) ($user->email ?? '');
+            $isDefaultEmail = $userEmail === '' || $userEmail === $user->dni || !str_contains($userEmail, '@') || str_ends_with($userEmail, '@sistema.edu') || str_ends_with($userEmail, '@sistema.edu.pe');
             $hasVerifiedEmail = $user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && $user->hasVerifiedEmail() && !$isDefaultEmail;
         @endphp
 

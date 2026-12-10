@@ -26,11 +26,15 @@ class ProfileController extends Controller
             $request->user()->email_verified_at = null;
             
             // Send verification email if it's a real email address
-            $email = $request->user()->email;
-            $isDefault = $email === $request->user()->dni || !str_contains($email, '@') || str_ends_with($email, '@sistema.edu') || str_ends_with($email, '@sistema.edu.pe');
+            $email = (string) ($request->user()->email ?? '');
+            $isDefault = $email === '' || $email === $request->user()->dni || !str_contains($email, '@') || str_ends_with($email, '@sistema.edu') || str_ends_with($email, '@sistema.edu.pe');
             
             if (!$isDefault && $request->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail) {
-                $request->user()->sendEmailVerificationNotification();
+                try {
+                    $request->user()->sendEmailVerificationNotification();
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('No se pudo enviar correo de verificación en perfil: ' . $e->getMessage());
+                }
             }
         }
 

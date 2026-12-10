@@ -2103,4 +2103,94 @@ class EntrevistasAdmisionTest extends TestCase
         $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.guardar-en-linea'), ['entrevista_id' => $ent->id])->assertStatus(403);
         $this->actingAs($this->docenteUser2)->postJson(route('docente.admision.cerrar', $ent), $payload)->assertStatus(403);
     }
+
+    public function test_docente_con_clave_inicial_guarda_progreso_con_padres_separados_y_campos_largos_y_refresca_csrf(): void
+    {
+        $this->docenteUser1->update([
+            'must_change_password' => true,
+        ]);
+
+        // Endpoint de refresco CSRF disponible para el docente autenticado
+        $this->actingAs($this->docenteUser1)
+            ->getJson(route('csrf.token'))
+            ->assertStatus(200)
+            ->assertJsonStructure(['csrf_token']);
+
+        // 1. Autoguardado / Guardar Progreso con must_change_password = true, pareja separada (solo madre, sin padre)
+        $draftResp = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), [
+            'entrevista_id' => null,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '74556677',
+            'estudiante_nombres' => 'MATEO',
+            'estudiante_apellido_paterno' => 'FLORES',
+            'estudiante_apellido_materno' => 'DIAZ',
+            'estudiante_sexo' => 'M',
+            'padre_nombres' => '',
+            'madre_nombres' => 'ROSA DIAZ VEGA',
+            'madre_telefono' => '987654321 / 912345678 / 999888777', // > 25 chars: debe truncarse sin error SQL
+            'apoderado_nombres' => '',
+            'padres_casados' => 'No',
+            'estado_conyugal' => 'Separados',
+            'estado_entrevista' => 'en_progreso',
+        ]);
+
+        $draftResp->assertStatus(200)->assertJson([
+            'success' => true,
+            'estado_entrevista' => 'en_progreso',
+        ]);
+
+        $entrevistaId = $draftResp->json('entrevista_id');
+        $ent = EntrevistaAdmision::findOrFail($entrevistaId);
+        $this->assertSame('', (string) $ent->padre_nombres);
+        $this->assertSame('ROSA DIAZ VEGA', $ent->madre_nombres);
+        $this->assertLessThanOrEqual(25, mb_strlen((string) $ent->madre_telefono));
+
+        // 2. Cierre completo dejando datos del padre en blanco por estar separados
+        $closeResp = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.cerrar', $ent), [
+            'entrevista_id' => $ent->id,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '74556677',
+            'estudiante_nombres' => 'MATEO',
+            'estudiante_apellido_paterno' => 'FLORES',
+            'estudiante_apellido_materno' => 'DIAZ',
+            'estudiante_sexo' => 'M',
+            'padre_nombres' => '',
+            'madre_nombres' => 'ROSA DIAZ VEGA',
+            'madre_telefono' => '987654321 / 912345678 / 999888777',
+            'apoderado_nombres' => '',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            'vive_con' => 'Mamá',
+            'hermanos_en_ie' => 'No',
+            'acuerdo_comunion' => 'Sí',
+            'sacramento_bautizo' => 'Sí',
+            'sacramento_eucaristia' => 'Sí',
+            'eucaristia_importante' => 'Sí',
+            'padres_casados' => 'No',
+            'estado_conyugal' => 'Separados',
+            'enfermedad' => 'No',
+            'norma_horario' => 'Sí',
+            'norma_corte_cabello' => 'Sí',
+            'norma_uniforme' => 'Sí',
+            'norma_asistencia' => 'Sí',
+            'compromiso_pago' => 'Sí',
+            'oblig_reuniones_aula' => 'Sí',
+            'oblig_atencion_padres' => 'Sí',
+            'oblig_escuela_padres' => 'Sí',
+            'oblig_conservacion' => 'Sí',
+            'oblig_multa_apafa' => 'Sí',
+            'acuerdo_integracion_aulas' => 'Sí',
+            'autoriza_comunicacion' => 'Sí',
+            'autoriza_fotos_videos' => 'Sí',
+            'autoriza_atencion_medica' => 'Sí',
+            'autoriza_regresa_solo' => 'Sí',
+        ]);
+
+        $closeResp->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertSame('completada', $ent->fresh()->estado_entrevista);
+    }
 }

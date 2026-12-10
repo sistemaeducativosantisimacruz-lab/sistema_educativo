@@ -1281,39 +1281,39 @@ class EntrevistaImportService
         $payload = [
             'ano_lectivo_postula' => $anoPostula,
             'nivel' => $nivel,
-            'grado_postula' => $gradoPostula,
-            'estudiante_dni' => $dniEstudiante ?: ($entrevistaId ? null : 'BORRADOR-' . bin2hex(random_bytes(3))),
-            'estudiante_nombres' => mb_strtoupper($nombres),
-            'estudiante_apellido_paterno' => mb_strtoupper($paterno),
-            'estudiante_apellido_materno' => mb_strtoupper($materno),
+            'grado_postula' => $this->limitarTexto($gradoPostula, 50),
+            'estudiante_dni' => $this->limitarTexto($dniEstudiante, 15) ?: ($entrevistaId ? null : 'BORRADOR-' . bin2hex(random_bytes(3))),
+            'estudiante_nombres' => $this->limitarTexto(mb_strtoupper($nombres), 100),
+            'estudiante_apellido_paterno' => $this->limitarTexto(mb_strtoupper($paterno), 100),
+            'estudiante_apellido_materno' => $this->limitarTexto(mb_strtoupper($materno), 100),
             'estudiante_sexo' => $sexo,
             'estudiante_fecha_nacimiento' => $this->parsearFecha($datos['estudiante_fecha_nacimiento'] ?? null),
-            'colegio_procedencia' => $datos['colegio_procedencia'] ?? null,
+            'colegio_procedencia' => $this->limitarTextoOpcional($datos['colegio_procedencia'] ?? null, 150),
 
             // Padre
-            'padre_dni' => preg_replace('/\D/', '', $datos['padre_dni'] ?? '') ?: null,
-            'padre_nombres' => mb_strtoupper(trim($datos['padre_nombres'] ?? '')),
-            'padre_telefono' => trim($datos['padre_telefono'] ?? ''),
-            'padre_ocupacion' => mb_strtoupper(trim($datos['padre_ocupacion'] ?? '')),
-            'padre_grado_estudios' => self::normalizarGradoEstudios($datos['padre_grado_estudios'] ?? ($datos['padreGradoEstudios'] ?? '')),
+            'padre_dni' => $this->limitarTextoOpcional(preg_replace('/\D/', '', $datos['padre_dni'] ?? '') ?: null, 15),
+            'padre_nombres' => $this->limitarTexto(mb_strtoupper(trim($datos['padre_nombres'] ?? '')), 150),
+            'padre_telefono' => $this->limitarTexto(trim($datos['padre_telefono'] ?? ''), 25),
+            'padre_ocupacion' => $this->limitarTexto(mb_strtoupper(trim($datos['padre_ocupacion'] ?? '')), 100),
+            'padre_grado_estudios' => $this->limitarTexto(self::normalizarGradoEstudios($datos['padre_grado_estudios'] ?? ($datos['padreGradoEstudios'] ?? '')), 100),
             'padre_domicilio' => trim($datos['padre_domicilio'] ?? ''),
 
             // Madre
-            'madre_dni' => preg_replace('/\D/', '', $datos['madre_dni'] ?? '') ?: null,
-            'madre_nombres' => mb_strtoupper(trim($datos['madre_nombres'] ?? '')),
-            'madre_telefono' => trim($datos['madre_telefono'] ?? ($datos['madreTelefono'] ?? '')),
-            'madre_ocupacion' => mb_strtoupper(trim($datos['madre_ocupacion'] ?? ($datos['madreOcupacion'] ?? ''))),
-            'madre_grado_estudios' => self::normalizarGradoEstudios($datos['madre_grado_estudios'] ?? ($datos['madreGradoEstudios'] ?? '')),
+            'madre_dni' => $this->limitarTextoOpcional(preg_replace('/\D/', '', $datos['madre_dni'] ?? '') ?: null, 15),
+            'madre_nombres' => $this->limitarTexto(mb_strtoupper(trim($datos['madre_nombres'] ?? '')), 150),
+            'madre_telefono' => $this->limitarTexto(trim($datos['madre_telefono'] ?? ($datos['madreTelefono'] ?? '')), 25),
+            'madre_ocupacion' => $this->limitarTexto(mb_strtoupper(trim($datos['madre_ocupacion'] ?? ($datos['madreOcupacion'] ?? ''))), 100),
+            'madre_grado_estudios' => $this->limitarTexto(self::normalizarGradoEstudios($datos['madre_grado_estudios'] ?? ($datos['madreGradoEstudios'] ?? '')), 100),
             'madre_domicilio' => trim($datos['madre_domicilio'] ?? ($datos['madreDomicilio'] ?? '')),
 
             // Apoderado
-            'apoderado_dni' => preg_replace('/\D/', '', $datos['apoderado_dni'] ?? '') ?: null,
-            'apoderado_nombres' => mb_strtoupper(trim($datos['apoderado_nombres'] ?? '')),
-            'apoderado_telefono' => trim($datos['apoderado_telefono'] ?? ''),
-            'apoderado_ocupacion' => mb_strtoupper(trim($datos['apoderado_ocupacion'] ?? '')),
-            'apoderado_grado_estudios' => self::normalizarGradoEstudios($datos['apoderado_grado_estudios'] ?? ($datos['apoderadoGradoEstudios'] ?? '')),
+            'apoderado_dni' => $this->limitarTextoOpcional(preg_replace('/\D/', '', $datos['apoderado_dni'] ?? '') ?: null, 15),
+            'apoderado_nombres' => $this->limitarTexto(mb_strtoupper(trim($datos['apoderado_nombres'] ?? '')), 150),
+            'apoderado_telefono' => $this->limitarTexto(trim($datos['apoderado_telefono'] ?? ''), 25),
+            'apoderado_ocupacion' => $this->limitarTexto(mb_strtoupper(trim($datos['apoderado_ocupacion'] ?? '')), 100),
+            'apoderado_grado_estudios' => $this->limitarTexto(self::normalizarGradoEstudios($datos['apoderado_grado_estudios'] ?? ($datos['apoderadoGradoEstudios'] ?? '')), 100),
             'apoderado_domicilio' => trim($datos['apoderado_domicilio'] ?? ''),
-            'apoderado_parentesco' => mb_strtoupper(trim($datos['apoderado_parentesco'] ?? 'APODERADO')),
+            'apoderado_parentesco' => $this->limitarTexto(mb_strtoupper(trim($datos['apoderado_parentesco'] ?? 'APODERADO')), 50),
 
             'respuestas_cuestionario' => $cuestionario,
             'hermanos_datos' => $hermanosDatos,
@@ -1529,6 +1529,27 @@ class EntrevistaImportService
         }, 'Ficha_Entrevista_Admision_2027_' . ucfirst($nivel) . '.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    /**
+     * Limita la longitud de un texto al ancho máximo de columna para evitar errores de truncamiento en PostgreSQL.
+     */
+    private function limitarTexto(?string $valor, int $max): string
+    {
+        $texto = trim((string) ($valor ?? ''));
+        return mb_substr($texto, 0, $max, 'UTF-8');
+    }
+
+    /**
+     * Limita la longitud de un texto nullable al ancho máximo de columna.
+     */
+    private function limitarTextoOpcional(?string $valor, int $max): ?string
+    {
+        if ($valor === null) {
+            return null;
+        }
+        $texto = trim($valor);
+        return $texto === '' ? null : mb_substr($texto, 0, $max, 'UTF-8');
     }
 }
 

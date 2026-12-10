@@ -7,6 +7,7 @@ use App\Models\Docente;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -29,12 +30,32 @@ class AuthLogoutReloginTest extends TestCase
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('email')->unique();
+            $table->string('email')->nullable()->unique();
             $table->string('dni')->nullable()->unique();
             $table->string('password');
             $table->foreignId('role_id')->nullable();
             $table->boolean('must_change_password')->default(false);
+            $table->timestamp('email_verified_at')->nullable();
             $table->rememberToken();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('personal_apoyo', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->nullable();
+            $table->string('dni', 15)->nullable();
+            $table->string('cargo')->nullable();
+            $table->boolean('activo')->default(true);
+            $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('estudiantes', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->nullable();
+            $table->string('dni', 15)->nullable();
+            $table->string('sexo', 1)->nullable();
             $table->softDeletes();
             $table->timestamps();
         });
@@ -93,6 +114,9 @@ class AuthLogoutReloginTest extends TestCase
             $table->foreignId('grado_id');
             $table->foreignId('seccion_id');
             $table->foreignId('ano_lectivo_id');
+            $table->foreignId('tutor_id')->nullable();
+            $table->foreignId('cotutor_id')->nullable();
+            $table->foreignId('cotutor_personal_id')->nullable();
             $table->boolean('activo')->default(true);
             $table->timestamps();
         });
@@ -196,10 +220,50 @@ class AuthLogoutReloginTest extends TestCase
         $respLogin2->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($this->docenteUser);
 
-        // Seguir flujo post-login del docente
+        // Seguir flujo post-login del docente sin bloqueo forzado de cambio de contraseña
         $this->get('/dashboard')->assertRedirect('/docente/dashboard');
-        $this->get('/docente/dashboard')->assertRedirect('/password/force-change');
-        $this->get('/password/force-change')->assertStatus(200);
+        $this->get('/docente/dashboard')->assertStatus(200);
+        $this->get('/profile')->assertStatus(200);
+    }
+
+    public function test_docente_sin_correo_y_clave_inicial_puede_configurar_correo_y_contrasena_en_mi_perfil(): void
+    {
+        $docenteSinCorreo = User::create([
+            'name' => 'PETTER CORREA TEST',
+            'email' => null,
+            'dni' => '40785161',
+            'password' => Hash::make('40785161'),
+            'role_id' => $this->docenteUser->role_id,
+            'must_change_password' => true,
+        ]);
+
+        // Puede abrir Mi Perfil sin errores aun cuando email es null
+        $this->actingAs($docenteSinCorreo)->get('/profile')->assertStatus(200);
+
+        // Puede asignar su correo desde Mi Perfil
+        $this->actingAs($docenteSinCorreo)
+            ->patch('/profile', [
+                'email' => 'petter.correa@colegio.edu.pe',
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasNoErrors();
+
+        $docenteSinCorreo->refresh();
+        $this->assertSame('petter.correa@colegio.edu.pe', $docenteSinCorreo->email);
+
+        // Puede cambiar su contraseña desde Mi Perfil y limpia must_change_password
+        $this->actingAs($docenteSinCorreo)
+            ->put('/password', [
+                'current_password' => '40785161',
+                'password' => 'NuevaClave#2027',
+                'password_confirmation' => 'NuevaClave#2027',
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasNoErrors();
+
+        $docenteSinCorreo->refresh();
+        $this->assertFalse((bool) $docenteSinCorreo->must_change_password);
+        $this->assertTrue(Hash::check('NuevaClave#2027', $docenteSinCorreo->password));
     }
 
     public function test_login_ignora_intended_de_otro_rol_y_redirige_a_dashboard(): void

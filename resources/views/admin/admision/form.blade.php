@@ -84,7 +84,8 @@
             cerrarUrlTemplate: '{{ $routeCerrar }}',
             buscarEstudiantesUrl: '{{ $routeBuscarEstudiantes }}',
             backUrl: '{{ $routeBack }}',
-            csrfToken: '{{ csrf_token() }}'
+            csrfToken: '{{ csrf_token() }}',
+            csrfRefreshUrl: '{{ route('csrf.token') }}'
          })" x-init="initForm()">
 
         <!-- BARRA FLOTANTE DE ESTADO Y ACCIONES RÁPIDAS -->
@@ -100,7 +101,15 @@
                             Guardando automáticamente...
                         </span>
                     </template>
-                    <template x-if="!isSaving && lastSaved">
+                    <template x-if="!isSaving && autosaveError">
+                        <span class="inline-flex items-center gap-1.5 text-xs text-red-700 font-bold" :title="autosaveError">
+                            <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span x-text="autosaveError"></span>
+                        </span>
+                    </template>
+                    <template x-if="!isSaving && !autosaveError && lastSaved">
                         <span class="inline-flex items-center gap-1.5 text-xs text-emerald-800 font-bold">
                             <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
@@ -108,7 +117,7 @@
                             <span x-text="`Guardado a las ${lastSaved}`"></span>
                         </span>
                     </template>
-                    <template x-if="!isSaving && !lastSaved">
+                    <template x-if="!isSaving && !autosaveError && !lastSaved">
                         <span class="text-xs text-gray-600 font-semibold">Autoguardado activado</span>
                     </template>
                 </div>
@@ -407,12 +416,14 @@
 
             <!-- 3. DATOS DE LOS PADRES Y APODERADO -->
             <div class="bg-white rounded-2xl p-6 shadow-sm border-2 border-gray-300">
-                <h3 class="text-sm font-black text-black uppercase tracking-wider mb-4 flex items-center justify-between border-b-2 border-gray-200 pb-2">
+                <h3 class="text-sm font-black text-black uppercase tracking-wider mb-4 flex flex-wrap items-center justify-between gap-2 border-b-2 border-gray-200 pb-2">
                     <div class="flex items-center gap-2">
                         <span class="w-6 h-6 rounded-lg bg-black text-white flex items-center justify-center text-xs font-black">2</span>
                         <span>Datos de los Padres de Familia y Apoderado</span>
                     </div>
-                    <span class="text-[11px] font-bold text-black">Complete al menos uno de los progenitores o apoderado</span>
+                    <span class="text-[11px] font-bold"
+                          :class="esParejaSeparada() ? 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300' : 'text-black'"
+                          x-text="esParejaSeparada() ? 'Pareja separada: papá o mamá es opcional (puede quedar en blanco)' : 'Complete al menos uno de los progenitores o apoderado'"></span>
                 </h3>
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -420,7 +431,10 @@
                     <div class="p-4 rounded-xl border-2 space-y-3 transition-all"
                          :class="apoderadoRol === 'PADRE' ? 'bg-white border-black ring-2 ring-black/10' : 'bg-gray-50 border-gray-300'">
                         <div class="font-black text-xs text-black uppercase flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-300 pb-1.5">
-                            <span>Datos del Padre</span>
+                            <span>
+                                Datos del Padre
+                                <span x-show="esParejaSeparada()" class="text-[10px] font-bold text-gray-600 normal-case">(Opcional)</span>
+                            </span>
                             <label class="inline-flex items-center gap-1.5 cursor-pointer px-2 py-0.5 rounded-md border text-[10px] font-black transition-all select-none"
                                    :class="apoderadoRol === 'PADRE' ? 'bg-black text-white border-black' : 'bg-white text-black border-gray-400 hover:bg-gray-100'">
                                 <input type="checkbox"
@@ -479,7 +493,10 @@
                     <div class="p-4 rounded-xl border-2 space-y-3 transition-all"
                          :class="apoderadoRol === 'MADRE' ? 'bg-white border-black ring-2 ring-black/10' : 'bg-gray-50 border-gray-300'">
                         <div class="font-black text-xs text-black uppercase flex flex-wrap items-center justify-between gap-1.5 border-b border-gray-300 pb-1.5">
-                            <span>Datos de la Madre</span>
+                            <span>
+                                Datos de la Madre
+                                <span x-show="esParejaSeparada()" class="text-[10px] font-bold text-gray-600 normal-case">(Opcional)</span>
+                            </span>
                             <div class="flex flex-wrap items-center gap-2">
                                 <button type="button" @click="madreDomicilio = padreDomicilio; triggerAutosave()" 
                                         class="text-[10px] text-black font-black underline">
@@ -1811,6 +1828,8 @@
             isSaving: false,
             isClosing: false,
             lastSaved: null,
+            pendingAutosave: false,
+            autosaveError: null,
             debounceTimer: null,
 
             initForm() {
@@ -2257,7 +2276,17 @@
                 this.triggerAutosave();
             },
 
+            esParejaSeparada() {
+                return ['Separados', 'Divorciados', 'Madre soltera', 'Padre soltero'].includes(this.respuestas.estado_conyugal);
+            },
+
             obtenerReglasObligatorias() {
+                const esSeparada = this.esParejaSeparada();
+                const tieneResponsable = Boolean(
+                    (this.apoderadoNombres && this.apoderadoNombres.trim())
+                    || (esSeparada && ((this.padreNombres && this.padreNombres.trim()) || (this.madreNombres && this.madreNombres.trim())))
+                );
+
                 return [
                     { key: 'estudianteDni', label: 'DNI del Estudiante (8 dígitos)', missing: !this.estudianteDni || this.estudianteDni.length < 8 },
                     { key: 'estudianteNombres', label: 'Nombres del Estudiante', missing: !this.estudianteNombres || !this.estudianteNombres.trim() },
@@ -2271,7 +2300,7 @@
                             : (this.apoderadoRol
                                 ? 'Datos del Apoderado (complete el nombre del progenitor marcado)'
                                 : 'Datos del Apoderado (marque Padre/Madre o ingrese sus datos manualmente)'),
-                        missing: !this.apoderadoNombres || !this.apoderadoNombres.trim()
+                        missing: !tieneResponsable
                     },
                     { key: 'vive_con', label: 'Pregunta 19: ¿Con quién vive el estudiante?', missing: !this.respuestas.vive_con || !this.respuestas.vive_con.trim() },
                     { key: 'hermanos_en_ie', label: 'Pregunta 20: ¿Tiene hermanos en la IE?', missing: !this.respuestas.hermanos_en_ie },
@@ -2371,9 +2400,82 @@
             triggerAutosave() {
                 clearTimeout(this.debounceTimer);
                 if (this.isClosing) return;
+                this.pendingAutosave = true;
                 this.debounceTimer = setTimeout(() => {
                     this.guardarProgresoAutomatico();
                 }, 1200);
+            },
+
+            async refrescarCsrfToken() {
+                if (!config.csrfRefreshUrl) return false;
+                const res = await fetch(config.csrfRefreshUrl, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                const ct = res.headers.get('content-type') || '';
+                if (!res.ok || !ct.includes('application/json')) {
+                    return false;
+                }
+                const data = await res.json();
+                if (data && data.csrf_token) {
+                    config.csrfToken = data.csrf_token;
+                    const meta = document.querySelector('meta[name="csrf-token"]');
+                    if (meta) meta.setAttribute('content', data.csrf_token);
+                    return true;
+                }
+                return false;
+            },
+
+            async postJsonConReintentoCsrf(url, payload, reintentado = false) {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 25000);
+
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': config.csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
+                    });
+
+                    if (res.status === 419 && !reintentado) {
+                        const renovado = await this.refrescarCsrfToken();
+                        if (renovado) {
+                            payload._token = config.csrfToken;
+                            return await this.postJsonConReintentoCsrf(url, payload, true);
+                        }
+                        throw new Error('Su sesión expiró o cambió de pestaña. Recargue la página para continuar sin perder cambios.');
+                    }
+
+                    if (res.status === 401 || (res.redirected && res.url && res.url.includes('/login'))) {
+                        throw new Error('Su sesión ha finalizado. Vuelva a iniciar sesión para guardar el progreso.');
+                    }
+
+                    const contentType = res.headers.get('content-type') || '';
+                    if (!contentType.includes('application/json')) {
+                        throw new Error(`El servidor devolvió una respuesta inesperada (HTTP ${res.status}). Recargue la página si el problema persiste.`);
+                    }
+
+                    const data = await res.json();
+                    return { res, data };
+                } catch (e) {
+                    if (e && e.name === 'AbortError') {
+                        throw new Error('Tiempo de espera agotado al guardar. Verifique su conexión a internet e intente nuevamente.');
+                    }
+                    throw e;
+                } finally {
+                    clearTimeout(timeoutId);
+                }
             },
 
             prepararPayload(estadoEntrevista = 'en_progreso') {
@@ -2431,54 +2533,57 @@
             },
 
             async guardarProgresoAutomatico() {
-                if (this.isSaving || this.isClosing) return;
+                if (this.isClosing) return;
+                if (this.isSaving) {
+                    this.pendingAutosave = true;
+                    return;
+                }
                 this.isSaving = true;
+                this.pendingAutosave = false;
 
                 try {
                     const estadoDestino = this.estadoEntrevistaActual === 'completada' ? 'completada' : 'en_progreso';
                     const payload = this.prepararPayload(estadoDestino);
-                    const res = await fetch(config.storeUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': config.csrfToken,
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify(payload)
-                    });
+                    const { res, data } = await this.postJsonConReintentoCsrf(config.storeUrl, payload);
 
-                    const data = await res.json();
                     if (data.success && !this.isClosing) {
                         this.entrevistaId = data.entrevista_id;
                         this.lastSaved = data.saved_at || new Date().toLocaleTimeString();
+                        this.autosaveError = null;
+                    } else if (!this.isClosing) {
+                        this.autosaveError = data.mensaje || data.message || `Error al autoguardar (HTTP ${res.status})`;
                     }
                 } catch (e) {
                     console.error('Error en autoguardado:', e);
+                    if (!this.isClosing) {
+                        this.autosaveError = (e && e.message) ? e.message : 'Error al autoguardar progreso';
+                    }
                 } finally {
                     this.isSaving = false;
+                    if (this.pendingAutosave && !this.isClosing) {
+                        setTimeout(() => this.guardarProgresoAutomatico(), 400);
+                    }
                 }
             },
 
             async guardarProgresoManual() {
                 clearTimeout(this.debounceTimer);
+                this.pendingAutosave = false;
+                let espera = 0;
+                while (this.isSaving && espera < 75) {
+                    await new Promise(resolve => setTimeout(resolve, 80));
+                    espera++;
+                }
                 this.isSaving = true;
                 try {
                     const estadoDestino = this.estadoEntrevistaActual === 'completada' ? 'completada' : 'en_progreso';
                     const payload = this.prepararPayload(estadoDestino);
-                    const res = await fetch(config.storeUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': config.csrfToken,
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify(payload)
-                    });
+                    const { res, data } = await this.postJsonConReintentoCsrf(config.storeUrl, payload);
 
-                    const data = await res.json();
                     if (data.success) {
                         this.entrevistaId = data.entrevista_id;
                         this.lastSaved = data.saved_at || new Date().toLocaleTimeString();
+                        this.autosaveError = null;
                         Swal.fire({
                             icon: 'success',
                             title: '¡Progreso Guardado!',
@@ -2487,19 +2592,23 @@
                             confirmButtonText: 'Continuar llenando'
                         });
                     } else {
+                        const msg = data.mensaje || data.message || `Error al guardar progreso (HTTP ${res.status})`;
+                        this.autosaveError = msg;
                         Swal.fire({
                             icon: 'error',
                             title: 'Error al Guardar',
-                            text: data.mensaje || 'Error al guardar progreso',
+                            text: msg,
                             confirmButtonColor: '#000000',
                             confirmButtonText: 'Entendido'
                         });
                     }
                 } catch (e) {
+                    const msg = (e && e.message) ? e.message : 'No se pudo conectar con el servidor para guardar el progreso.';
+                    this.autosaveError = msg;
                     Swal.fire({
                         icon: 'error',
                         title: 'Error de Conexión',
-                        text: 'No se pudo conectar con el servidor para guardar el progreso.',
+                        text: msg,
                         confirmButtonColor: '#000000',
                         confirmButtonText: 'Entendido'
                     });
@@ -2567,20 +2676,11 @@
                         ? config.cerrarUrlTemplate.replace('__ID__', this.entrevistaId)
                         : config.storeUrl;
 
-                    const res = await fetch(cerrarUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': config.csrfToken,
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify(payload)
-                    });
-
-                    const data = await res.json();
+                    const { res, data } = await this.postJsonConReintentoCsrf(cerrarUrl, payload);
                     if (data.success) {
                         this.estadoEntrevistaActual = 'completada';
                         this.mostrarErroresFaltantes = false;
+                        this.autosaveError = null;
                         await Swal.fire({
                             icon: 'success',
                             title: '¡Entrevista Completada!',
@@ -2593,7 +2693,7 @@
                         Swal.fire({
                             icon: 'error',
                             title: 'Error al Cerrar',
-                            text: data.mensaje || 'Error al cerrar entrevista',
+                            text: data.mensaje || data.message || `Error al cerrar entrevista (HTTP ${res.status})`,
                             confirmButtonColor: '#000000',
                             confirmButtonText: 'Entendido'
                         });
@@ -2603,7 +2703,7 @@
                     Swal.fire({
                         icon: 'error',
                         title: 'Error de Conexión',
-                        text: 'No se pudo conectar con el servidor para registrar y cerrar la entrevista.',
+                        text: (e && e.message) ? e.message : 'No se pudo conectar con el servidor para registrar y cerrar la entrevista.',
                         confirmButtonColor: '#000000',
                         confirmButtonText: 'Entendido'
                     });

@@ -20,7 +20,7 @@ class ProfileUpdateRequest extends FormRequest
             'name' => $this->user()->name,
         ]);
 
-        if (empty($this->email)) {
+        if (empty($this->email) && !empty($this->user()->dni)) {
             $this->merge([
                 'email' => $this->user()->dni . '@sistema.edu',
             ]);

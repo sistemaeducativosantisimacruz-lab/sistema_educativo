@@ -16,7 +16,8 @@ class PasswordController extends Controller
     public function sendOtp(Request $request)
     {
         $user = $request->user();
-        $isDefaultEmail = $user->email === $user->dni || !str_contains($user->email, '@') || str_ends_with($user->email, '@sistema.edu') || str_ends_with($user->email, '@sistema.edu.pe');
+        $userEmail = (string) ($user->email ?? '');
+        $isDefaultEmail = $userEmail === '' || $userEmail === $user->dni || !str_contains($userEmail, '@') || str_ends_with($userEmail, '@sistema.edu') || str_ends_with($userEmail, '@sistema.edu.pe');
         if (!$user->hasVerifiedEmail() || $isDefaultEmail) {
             return response()->json(['error' => 'Correo no verificado o inválido.'], 403);
         }
@@ -37,7 +38,8 @@ class PasswordController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $isDefaultEmail = $user->email === $user->dni || !str_contains($user->email, '@') || str_ends_with($user->email, '@sistema.edu') || str_ends_with($user->email, '@sistema.edu.pe');
+        $userEmail = (string) ($user->email ?? '');
+        $isDefaultEmail = $userEmail === '' || $userEmail === $user->dni || !str_contains($userEmail, '@') || str_ends_with($userEmail, '@sistema.edu') || str_ends_with($userEmail, '@sistema.edu.pe');
         $hasVerifiedEmail = $user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && $user->hasVerifiedEmail() && !$isDefaultEmail;
 
         if ($hasVerifiedEmail) {
@@ -60,10 +62,15 @@ class PasswordController extends Controller
 
         $user->update([
             'password' => Hash::make($request->password),
+            'must_change_password' => false,
         ]);
 
         if (!$isDefaultEmail) {
-            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\PasswordChangedNotification($user));
+            try {
+                \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\PasswordChangedNotification($user));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('No se pudo enviar notificación de cambio de contraseña: ' . $e->getMessage());
+            }
         }
 
         return back()->with('status', 'password-updated');
