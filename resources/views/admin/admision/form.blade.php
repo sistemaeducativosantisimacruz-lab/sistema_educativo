@@ -1391,21 +1391,77 @@
                                         <th class="p-2.5">Nombres y Apellidos</th>
                                         <th class="p-2.5">Parentesco / Vínculo</th>
                                         <th class="p-2.5">DNI</th>
-                                        <th class="p-2.5 text-center w-12">Acción</th>
+                                        <th class="p-2.5 text-center w-24">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
                                     <template x-for="(persona, idx) in personasRecogen" :key="idx">
                                         <tr class="hover:bg-gray-50">
-                                            <td class="p-2.5 font-black uppercase text-black" x-text="persona.nombre"></td>
-                                            <td class="p-2.5 text-black font-bold" x-text="persona.parentesco || 'Familiar'"></td>
-                                            <td class="p-2.5 font-mono font-bold text-black" x-text="persona.dni || 'S/D'"></td>
-                                            <td class="p-2.5 text-center">
-                                                <button type="button" @click="eliminarPersonaRecoge(idx)" class="text-rose-600 hover:text-rose-900 font-black p-1" title="Quitar persona autorizada">
-                                                    <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
-                                                    </svg>
-                                                </button>
+                                            <template x-if="editandoPersonaRecoge.idx !== idx">
+                                                <td class="p-2.5 font-black uppercase text-black" x-text="persona.nombre"></td>
+                                            </template>
+                                            <template x-if="editandoPersonaRecoge.idx === idx">
+                                                <td class="p-2">
+                                                    <input type="text" x-model="editandoPersonaRecoge.nombre"
+                                                           @keydown.enter.prevent="guardarEdicionPersonaRecoge()"
+                                                           @keydown.escape.prevent="cancelarEdicionPersonaRecoge()"
+                                                           class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black font-black text-black uppercase py-1.5 px-2">
+                                                </td>
+                                            </template>
+
+                                            <template x-if="editandoPersonaRecoge.idx !== idx">
+                                                <td class="p-2.5 text-black font-bold" x-text="persona.parentesco || 'Familiar'"></td>
+                                            </template>
+                                            <template x-if="editandoPersonaRecoge.idx === idx">
+                                                <td class="p-2">
+                                                    <input type="text" x-model="editandoPersonaRecoge.parentesco"
+                                                           @keydown.enter.prevent="guardarEdicionPersonaRecoge()"
+                                                           @keydown.escape.prevent="cancelarEdicionPersonaRecoge()"
+                                                           class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black font-bold text-black py-1.5 px-2">
+                                                </td>
+                                            </template>
+
+                                            <template x-if="editandoPersonaRecoge.idx !== idx">
+                                                <td class="p-2.5 font-mono font-bold text-black" x-text="persona.dni || 'S/D'"></td>
+                                            </template>
+                                            <template x-if="editandoPersonaRecoge.idx === idx">
+                                                <td class="p-2">
+                                                    <input type="text" x-model="editandoPersonaRecoge.dni" maxlength="8"
+                                                           @keydown.enter.prevent="guardarEdicionPersonaRecoge()"
+                                                           @keydown.escape.prevent="cancelarEdicionPersonaRecoge()"
+                                                           class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black font-mono font-bold text-black py-1.5 px-2">
+                                                </td>
+                                            </template>
+
+                                            <td class="p-2.5 text-center whitespace-nowrap">
+                                                <template x-if="editandoPersonaRecoge.idx !== idx">
+                                                    <div class="inline-flex items-center justify-center gap-1">
+                                                        <button type="button" @click="editarPersonaRecoge(idx)" class="text-indigo-600 hover:text-indigo-900 font-black p-1 rounded hover:bg-indigo-50 transition" title="Editar persona autorizada">
+                                                            <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                                            </svg>
+                                                        </button>
+                                                        <button type="button" @click="eliminarPersonaRecoge(idx)" class="text-rose-600 hover:text-rose-900 font-black p-1 rounded hover:bg-rose-50 transition" title="Quitar persona autorizada">
+                                                            <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+                                                </template>
+                                                <template x-if="editandoPersonaRecoge.idx === idx">
+                                                    <div class="inline-flex items-center justify-center gap-1">
+                                                        <button type="button" @click="guardarEdicionPersonaRecoge()" class="text-emerald-600 hover:text-emerald-900 font-black p-1 rounded hover:bg-emerald-50 transition" title="Guardar cambios">
+                                                            <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                                                            </svg>
+                                                        </button>
+                                                        <button type="button" @click="cancelarEdicionPersonaRecoge()" class="text-gray-500 hover:text-gray-900 font-black p-1 rounded hover:bg-gray-100 transition" title="Cancelar edición">
+                                                            <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+                                                </template>
                                             </td>
                                         </tr>
                                     </template>
@@ -1859,6 +1915,12 @@
                 parentesco: '',
                 dni: ''
             },
+            editandoPersonaRecoge: {
+                idx: null,
+                nombre: '',
+                parentesco: '',
+                dni: ''
+            },
 
             // Estados de guardado y respaldo offline/local
             isSaving: false,
@@ -2303,7 +2365,56 @@
                 this.triggerAutosave();
             },
 
+            editarPersonaRecoge(index) {
+                const persona = this.personasRecogen[index];
+                if (!persona) return;
+                this.editandoPersonaRecoge = {
+                    idx: index,
+                    nombre: persona.nombre || '',
+                    parentesco: persona.parentesco || '',
+                    dni: persona.dni || ''
+                };
+            },
+
+            guardarEdicionPersonaRecoge() {
+                const idx = this.editandoPersonaRecoge.idx;
+                if (idx === null || !this.personasRecogen[idx]) return;
+
+                const nombre = (this.editandoPersonaRecoge.nombre || '').trim();
+                const parentesco = (this.editandoPersonaRecoge.parentesco || '').trim();
+                const dni = (this.editandoPersonaRecoge.dni || '').trim();
+
+                if (!nombre) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Campo Requerido',
+                        text: 'Debe ingresar los nombres y apellidos de la persona autorizada.',
+                        confirmButtonColor: '#000000',
+                        confirmButtonText: 'Entendido'
+                    });
+                    return;
+                }
+
+                this.personasRecogen.splice(idx, 1, {
+                    nombre: nombre.toUpperCase(),
+                    parentesco: parentesco ? parentesco.toUpperCase() : 'FAMILIAR',
+                    dni: dni
+                });
+                this.cancelarEdicionPersonaRecoge();
+                this.sincronizarPersonasRecogen();
+                this.triggerAutosave();
+            },
+
+            cancelarEdicionPersonaRecoge() {
+                this.editandoPersonaRecoge = { idx: null, nombre: '', parentesco: '', dni: '' };
+            },
+
             eliminarPersonaRecoge(index) {
+                if (this.editandoPersonaRecoge.idx === index) {
+                    this.cancelarEdicionPersonaRecoge();
+                } else if (this.editandoPersonaRecoge.idx !== null && this.editandoPersonaRecoge.idx > index) {
+                    this.editandoPersonaRecoge.idx--;
+                }
                 this.personasRecogen.splice(index, 1);
                 this.sincronizarPersonasRecogen();
                 this.triggerAutosave();
