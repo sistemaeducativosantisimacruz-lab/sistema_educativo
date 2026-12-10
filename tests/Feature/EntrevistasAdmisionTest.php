@@ -2031,7 +2031,7 @@ class EntrevistasAdmisionTest extends TestCase
         $resp->assertSee('campo-faltante', false);
         $resp->assertSee("esCampoFaltante('conformidad')", false);
         $resp->assertSee("esCampoFaltante('estudianteDni')", false);
-        $resp->assertSee(':href="`${backUrl}?ano_postula=${anoLectivo}`"', false);
+        $resp->assertSee(':href="obtenerUrlRetorno()"', false);
         $resp->assertDontSee(':href="`${config.backUrl}', false);
     }
 
@@ -2545,5 +2545,116 @@ class EntrevistasAdmisionTest extends TestCase
             ->assertSee('VARIANTEUNO')
             ->assertSee('VARIANTEDOS')
             ->assertSee('GUARDADOUNO');
+    }
+
+    public function test_lista_entrevistas_muestra_columna_orden_y_conserva_pagina_al_editar_y_regresar(): void
+    {
+        $entrevistasCreadas = [];
+        for ($i = 1; $i <= 18; $i++) {
+            $entrevistasCreadas[] = EntrevistaAdmision::create([
+                'ano_lectivo_postula' => 2027,
+                'nivel' => 'primaria',
+                'grado_postula' => '1° Primaria',
+                'estudiante_dni' => sprintf('79000%03d', $i),
+                'estudiante_nombres' => "POSTULANTE{$i}",
+                'estudiante_apellido_paterno' => "APELLIDO{$i}",
+                'estudiante_apellido_materno' => 'ORDEN',
+                'estudiante_sexo' => 'M',
+                'apoderado_nombres' => 'APODERADO PRUEBA',
+                'apoderado_parentesco' => 'PADRE',
+                'docente_entrevistador_id' => $this->docenteUser1->id,
+                'estado_entrevista' => 'en_progreso',
+                'estado' => 'nuevo_ingresante',
+                'respuestas_cuestionario' => [
+                    'vive_con' => 'Papá',
+                    'hermanos_en_ie' => 'No',
+                    'acuerdo_comunion' => 'Sí',
+                    'sacramento_bautizo' => 'Sí',
+                    'sacramento_eucaristia' => 'No',
+                    'eucaristia_importante' => 'Sí',
+                    'padres_casados' => 'Sí',
+                    'enfermedad' => 'No',
+                    'norma_horario' => 'Sí',
+                    'norma_corte_cabello' => 'Sí',
+                    'norma_uniforme' => 'Sí',
+                    'norma_asistencia' => 'Sí',
+                    'compromiso_pago' => 'Sí',
+                    'oblig_reuniones_aula' => 'Sí',
+                    'oblig_atencion_padres' => 'Sí',
+                    'oblig_escuela_padres' => 'Sí',
+                    'oblig_eucaristia' => 'Sí',
+                    'oblig_conservacion' => 'Sí',
+                    'oblig_multa_apafa' => 'Sí',
+                    'acuerdo_integracion_aulas' => 'Sí',
+                    'autoriza_comunicacion' => 'Sí',
+                    'autoriza_fotos_videos' => 'Sí',
+                    'autoriza_actividades' => 'Sí',
+                    'autoriza_atencion_medica' => 'Sí',
+                    'autoriza_regresa_solo' => 'Sí',
+                ],
+            ]);
+        }
+
+        // Página 1: verificar encabezado N° antes de Postulante y conteo desde 1
+        $page1 = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'ano_postula' => 2027,
+            'nivel' => 'primaria',
+        ]));
+        $page1->assertStatus(200);
+        $html1 = $page1->getContent();
+        $posNum = strpos($html1, '>N°</th>');
+        $posPost = strpos($html1, '>Postulante</th>');
+        $this->assertNotFalse($posNum);
+        $this->assertNotFalse($posPost);
+        $this->assertLessThan($posPost, $posNum);
+
+        // Página 2: 3 últimos elementos (16, 17, 18) y enlace editar con return_to hacia page=2
+        $page2 = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'ano_postula' => 2027,
+            'nivel' => 'primaria',
+            'page' => 2,
+        ]));
+        $page2->assertStatus(200);
+        $html2 = $page2->getContent();
+        $this->assertStringContainsString('16', $html2);
+        $this->assertStringContainsString('18', $html2);
+        $this->assertStringContainsString('page%3D2', $html2);
+
+        $primeraEnPag2 = $entrevistasCreadas[0];
+
+        // Al abrir edición desde página 2 (con return_to o por sesión), el botón Volver y backUrl mantienen page=2
+        $editResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $primeraEnPag2));
+        $editResp->assertStatus(200);
+        $editHtml = $editResp->getContent();
+        $this->assertStringContainsString('page=2', $editHtml);
+        $this->assertStringContainsString('nivel=primaria', $editHtml);
+
+        // Al cerrar la entrevista conserva la redirección a page=2 y los filtros activos
+        $cerrarResp = $this->actingAs($this->adminUser)->postJson(route('admin.admision.cerrar', $primeraEnPag2), [
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => $primeraEnPag2->estudiante_dni,
+            'estudiante_nombres' => $primeraEnPag2->estudiante_nombres,
+            'estudiante_apellido_paterno' => $primeraEnPag2->estudiante_apellido_paterno,
+            'estudiante_sexo' => 'M',
+            'apoderado_nombres' => 'APODERADO PRUEBA',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            'return_to' => '/admin/admision?ano_postula=2027&nivel=primaria&page=2',
+            ...$primeraEnPag2->respuestas_cuestionario,
+        ]);
+        $cerrarResp->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'redirect' => '/admin/admision?ano_postula=2027&nivel=primaria&page=2',
+            ]);
+
+        // Eliminar también redirige conservando página 2 mientras queden filas en esa página
+        $segundaEnPag2 = $entrevistasCreadas[1];
+        $delResp = $this->actingAs($this->adminUser)->delete(route('admin.admision.destroy', $segundaEnPag2), [
+            'return_to' => '/admin/admision?ano_postula=2027&nivel=primaria&page=2',
+        ]);
+        $delResp->assertRedirect('/admin/admision?ano_postula=2027&nivel=primaria&page=2');
     }
 }

@@ -18,6 +18,51 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdmisionController extends Controller
 {
+    private function indexRouteName(): string
+    {
+        $user = auth()->user();
+        $esDocentePuro = request()->routeIs('docente.*') || ($user && !$user->isAdmin() && !$user->isDirectivo());
+        return $esDocentePuro ? 'docente.admision.index' : 'admin.admision.index';
+    }
+
+    private function sanitizarReturnUrl(?string $url): ?string
+    {
+        if (!$url) {
+            return null;
+        }
+        $trimmed = trim($url);
+        if (preg_match('#^https?://#i', $trimmed)) {
+            $parsed = parse_url($trimmed);
+            $trimmed = ($parsed['path'] ?? '') . (!empty($parsed['query']) ? ('?' . $parsed['query']) : '');
+        }
+        if (str_starts_with($trimmed, '//') || str_contains($trimmed, '\\')) {
+            return null;
+        }
+        if (preg_match('#^/(admin|docente)/admision(?:$|\?)#', $trimmed)) {
+            return $trimmed;
+        }
+        return null;
+    }
+
+    private function resolverUrlRetorno(Request $request, ?int $anoFallback = null): string
+    {
+        $explicit = $this->sanitizarReturnUrl($request->input('return_to') ?: $request->query('return_to'));
+        if ($explicit) {
+            return $explicit;
+        }
+
+        $routeName = $this->indexRouteName();
+        $savedQuery = session('admision_list_query');
+        if (is_array($savedQuery) && !empty($savedQuery)) {
+            $savedAno = $savedQuery['ano_postula'] ?? null;
+            if ($anoFallback === null || $savedAno === null || $savedAno === 'todos' || (string) $savedAno === (string) $anoFallback) {
+                return route($routeName, $savedQuery);
+            }
+        }
+
+        return route($routeName, $anoFallback ? ['ano_postula' => $anoFallback] : []);
+    }
+
     /**
      * Listado general de postulantes y entrevistas de admisión.
      */
@@ -168,8 +213,25 @@ class AdmisionController extends Controller
         $totalPendientes = (clone $baseMetrics)->where('estado', 'nuevo_ingresante')->count();
         $totalMatriculados = (clone $baseMetrics)->where('estado', 'matriculado')->count();
 
-        // Postulantes paginados
-        $entrevistas = $query->orderByDesc('id')->paginate(15)->withQueryString();
+        // Postulantes paginados (reajustar a última página si quedó vacía tras eliminación)
+        $entrevistas = (clone $query)->orderByDesc('id')->paginate(15)->withQueryString();
+        if ($entrevistas->isEmpty() && $entrevistas->currentPage() > 1 && $entrevistas->total() > 0) {
+            $entrevistas = (clone $query)->orderByDesc('id')->paginate(15, ['*'], 'page', $entrevistas->lastPage())->withQueryString();
+        }
+
+        if (!$request->ajax() && !$request->wantsJson()) {
+            $listQuery = $request->only([
+                'ano_postula', 'search', 'nivel', 'grado_postula',
+                'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista',
+            ]);
+            if (!isset($listQuery['ano_postula'])) {
+                $listQuery['ano_postula'] = $anoPostula ? (string) $anoPostula : 'todos';
+            }
+            if ($entrevistas->currentPage() > 1) {
+                $listQuery['page'] = (string) $entrevistas->currentPage();
+            }
+            session(['admision_list_query' => array_filter($listQuery, fn ($v) => $v !== null && $v !== '')]);
+        }
 
         // Resolver pase automático de misma sección para continuidad en la página actual
         $continuidadPageMap = $service->resolverContinuidadEntrevistas($entrevistas->getCollection());
@@ -490,7 +552,7 @@ class AdmisionController extends Controller
     /**
      * Muestra el detalle completo de la entrevista y su cuestionario.
      */
-    public function show(EntrevistaAdmision $entrevista)
+    public function show(Request $request, EntrevistaAdmision $entrevista)
     {
         $entrevista->load([
             'docenteEntrevistador',
@@ -500,15 +562,20 @@ class AdmisionController extends Controller
             'matricula'
         ]);
 
-        if (request()->ajax() || request()->wantsJson()) {
+        if ($request->ajax() || $request->wantsJson()) {
             return response()->json($entrevista);
         }
 
+        $returnTo = $this->sanitizarReturnUrl($request->query('return_to'));
+
         if (auth()->user()->puedeEditar() || (auth()->user()->esEntrevistador() && $entrevista->docente_entrevistador_id === auth()->id())) {
-            return redirect()->route('admin.admision.edit', $entrevista);
+            return redirect()->route('admin.admision.edit', array_filter([
+                'entrevista' => $entrevista,
+                'return_to' => $returnTo,
+            ]));
         }
 
-        return redirect()->route('admin.admision.index');
+        return redirect()->to($this->resolverUrlRetorno($request));
     }
 
     /**
@@ -544,7 +611,7 @@ class AdmisionController extends Controller
         try {
             $resultado = $service->matricularPostulante($entrevista, $gradoSeccion->id, $anoLectivoId);
 
-            return redirect()->route('admin.admision.index', ['ano_postula' => $entrevista->ano_lectivo_postula])
+            return redirect()->to($this->resolverUrlRetorno($request, (int) $entrevista->ano_lectivo_postula))
                 ->with('success', "¡Postulante {$entrevista->nombre_completo_estudiante} matriculado exitosamente en {$resultado['seccion']}!");
         } catch (\Exception $e) {
             return back()->with('error', 'Error al procesar la matrícula: ' . $e->getMessage());
@@ -670,20 +737,21 @@ class AdmisionController extends Controller
         $routeStore = route('admin.admision.guardar-en-linea');
         $routeCerrar = route('admin.admision.cerrar', ['entrevista' => '__ID__']);
         $routeEdit = route('admin.admision.edit', ['entrevista' => '__ID__']);
-        $routeBack = route('admin.admision.index');
+        $routeBackBase = route($this->indexRouteName());
+        $routeBack = $this->resolverUrlRetorno($request, (int) $anoActual);
         $routeBuscarEstudiantes = route('admin.admision.buscar-estudiantes');
         $esAdmin = true;
 
         return view('admin.admision.form', compact(
             'entrevista', 'anoActual', 'nivel', 'gradosPrimaria', 'gradosSecundaria',
-            'docentes', 'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBuscarEstudiantes', 'esAdmin'
+            'docentes', 'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBackBase', 'routeBuscarEstudiantes', 'esAdmin'
         ));
     }
 
     /**
      * Muestra el formulario para editar o continuar una entrevista en línea.
      */
-    public function edit(EntrevistaAdmision $entrevista)
+    public function edit(Request $request, EntrevistaAdmision $entrevista)
     {
         if (!auth()->user()->isAdmin() && $entrevista->docente_entrevistador_id !== auth()->id()) {
             abort(403, 'No tiene autorización para editar esta ficha de entrevista.');
@@ -699,13 +767,14 @@ class AdmisionController extends Controller
         $routeStore = route('admin.admision.guardar-en-linea');
         $routeCerrar = route('admin.admision.cerrar', ['entrevista' => $entrevista->id]);
         $routeEdit = route('admin.admision.edit', ['entrevista' => '__ID__']);
-        $routeBack = route('admin.admision.index');
+        $routeBackBase = route($this->indexRouteName());
+        $routeBack = $this->resolverUrlRetorno($request, (int) ($entrevista->ano_lectivo_postula ?: $anoActual));
         $routeBuscarEstudiantes = route('admin.admision.buscar-estudiantes');
         $esAdmin = true;
 
         return view('admin.admision.form', compact(
             'entrevista', 'anoActual', 'nivel', 'gradosPrimaria', 'gradosSecundaria',
-            'docentes', 'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBuscarEstudiantes', 'esAdmin'
+            'docentes', 'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBackBase', 'routeBuscarEstudiantes', 'esAdmin'
         ));
     }
 
@@ -747,8 +816,7 @@ class AdmisionController extends Controller
             ];
 
             if ($estadoSolicitado === 'completada') {
-                $redirectRoute = $esAdmin ? 'admin.admision.index' : 'docente.admision.index';
-                $payload['redirect'] = route($redirectRoute, ['ano_postula' => $entrevista->ano_lectivo_postula]);
+                $payload['redirect'] = $this->resolverUrlRetorno($request, (int) $entrevista->ano_lectivo_postula);
             }
 
             return response()->json($payload);
@@ -779,8 +847,7 @@ class AdmisionController extends Controller
             // Recordar año de postulación en la sesión
             session(['filtro_ano_postula' => (string) $entrevista->ano_lectivo_postula]);
 
-            $redirectRoute = $esAdmin ? 'admin.admision.index' : 'docente.admision.index';
-            $redirectUrl = route($redirectRoute, ['ano_postula' => $entrevista->ano_lectivo_postula]);
+            $redirectUrl = $this->resolverUrlRetorno($request, (int) $entrevista->ano_lectivo_postula);
 
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
@@ -803,16 +870,17 @@ class AdmisionController extends Controller
     /**
      * Elimina una ficha de entrevista (solo permitido si está en estado 'nuevo_ingresante').
      */
-    public function destroy(EntrevistaAdmision $entrevista)
+    public function destroy(Request $request, EntrevistaAdmision $entrevista)
     {
         if ($entrevista->estado === 'matriculado') {
             return back()->with('error', 'No se puede eliminar una entrevista de un estudiante que ya ha sido formalmente matriculado.');
         }
 
         $nombre = $entrevista->nombre_completo_estudiante;
+        $ano = (int) $entrevista->ano_lectivo_postula;
         $entrevista->delete();
 
-        return redirect()->route('admin.admision.index')
+        return redirect()->to($this->resolverUrlRetorno($request, $ano))
             ->with('success', "Se eliminó correctamente la ficha de entrevista de {$nombre}.");
     }
 }

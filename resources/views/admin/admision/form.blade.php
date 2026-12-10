@@ -14,7 +14,7 @@
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-                <a href="{{ $routeBack }}" onclick="event.preventDefault(); window.location.href = '{{ $routeBack }}?ano_postula=' + (window.entrevistaFormAnoLectivo || '{{ $entrevista->ano_lectivo_postula ?? $anoActual }}');" class="p-2 bg-white rounded-lg border border-gray-300 text-gray-700 hover:text-black hover:bg-gray-100 transition shadow-sm" title="Volver al listado">
+                <a href="{{ $routeBack }}" onclick="event.preventDefault(); window.location.href = (typeof window.obtenerEntrevistaReturnUrl === 'function' ? window.obtenerEntrevistaReturnUrl() : {{ json_encode($routeBack, JSON_UNESCAPED_UNICODE) }});" class="p-2 bg-white rounded-lg border border-gray-300 text-gray-700 hover:text-black hover:bg-gray-100 transition shadow-sm" title="Volver al listado">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
                     </svg>
@@ -89,6 +89,8 @@
             editUrlTemplate: {{ json_encode($routeEdit ?? '', JSON_UNESCAPED_UNICODE) }},
             buscarEstudiantesUrl: {{ json_encode($routeBuscarEstudiantes, JSON_UNESCAPED_UNICODE) }},
             backUrl: {{ json_encode($routeBack, JSON_UNESCAPED_UNICODE) }},
+            backUrlBase: {{ json_encode($routeBackBase ?? $routeBack, JSON_UNESCAPED_UNICODE) }},
+            initialAnoLectivo: {{ (int) ($entrevista->ano_lectivo_postula ?? $anoActual) }},
             csrfToken: {{ json_encode(csrf_token(), JSON_UNESCAPED_UNICODE) }},
             csrfRefreshUrl: {{ json_encode(route('csrf.token'), JSON_UNESCAPED_UNICODE) }}
          })" x-init="initForm()">
@@ -154,8 +156,8 @@
 
             <!-- BOTONES DE GUARDADO -->
             <div class="flex items-center gap-2">
-                <a href="{{ $routeBack }}?ano_postula={{ $entrevista->ano_lectivo_postula ?? $anoActual }}"
-                   :href="`${backUrl}?ano_postula=${anoLectivo}`"
+                <a href="{{ $routeBack }}"
+                   :href="obtenerUrlRetorno()"
                    class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-400 text-black rounded-xl text-xs font-black shadow-sm transition flex items-center gap-1.5"
                    title="Volver a la vista de admisión">
                     <svg class="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1747,6 +1749,7 @@
         return {
             init() {
                 window.entrevistaFormAnoLectivo = this.anoLectivo;
+                window.obtenerEntrevistaReturnUrl = () => this.obtenerUrlRetorno();
                 this.$watch('anoLectivo', val => { window.entrevistaFormAnoLectivo = val; });
 
                 ['padreDni', 'padreNombres', 'padreTelefono', 'padreOcupacion', 'padreGradoEstudios', 'padreDomicilio'].forEach(campo => {
@@ -1870,6 +1873,15 @@
             syncRetryTimer: null,
             tabToken: null,
             debounceTimer: null,
+
+            obtenerUrlRetorno() {
+                const back = config.backUrl || config.backUrlBase || '';
+                const base = config.backUrlBase || (back ? back.split('?')[0] : '');
+                if (back && (Number(this.anoLectivo) === Number(config.initialAnoLectivo) || back.includes('ano_postula=todos'))) {
+                    return back;
+                }
+                return `${base}?ano_postula=${this.anoLectivo}`;
+            },
 
             obtenerTabToken() {
                 if (this.tabToken) return this.tabToken;
@@ -2832,6 +2844,7 @@
                     fecha_entrevista: this.fechaEntrevista,
                     observaciones: this.observaciones,
                     estado_entrevista: estadoEntrevista,
+                    return_to: this.obtenerUrlRetorno(),
 
                     // Cuestionario completo
                     ...this.respuestas,
@@ -3042,7 +3055,7 @@
                             confirmButtonColor: '#000000',
                             confirmButtonText: 'Ir al Listado de Admisión'
                         });
-                        window.location.href = data.redirect || `${config.backUrl}?ano_postula=${this.anoLectivo}`;
+                        window.location.href = data.redirect || this.obtenerUrlRetorno();
                     } else {
                         Swal.fire({
                             icon: 'error',

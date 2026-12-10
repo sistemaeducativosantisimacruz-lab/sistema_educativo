@@ -49,7 +49,7 @@
 
                 @if(auth()->user()->esEntrevistador())
                 <!-- Botón Llenar Entrevista en Línea -->
-                <a href="{{ route('admin.admision.create') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-200 transition">
+                <a href="{{ route('admin.admision.create', ['return_to' => request()->getRequestUri()]) }}" class="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-200 transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                     </svg>
@@ -217,6 +217,7 @@
                     form.innerHTML = `
                         <input type='hidden' name='_token' value='${document.querySelector('meta[name=\'csrf-token\']').getAttribute('content')}'>
                         <input type='hidden' name='_method' value='DELETE'>
+                        <input type='hidden' name='return_to' value='${window.location.pathname + window.location.search}'>
                     `;
                     document.body.appendChild(form);
                     form.submit();
@@ -519,6 +520,7 @@
                     <table class="min-w-full divide-y divide-gray-200 text-sm text-left">
                         <thead class="bg-gray-50 text-gray-600 font-semibold text-xs uppercase tracking-wider">
                             <tr>
+                                <th class="px-4 py-3 text-center w-14">N°</th>
                                 <th class="px-5 py-3">Postulante</th>
                                 <th class="px-5 py-3">Grado Postula</th>
                                 <th class="px-5 py-3">Familia / Contacto</th>
@@ -531,6 +533,11 @@
                         <tbody class="divide-y divide-gray-100">
                             @forelse($entrevistas as $entrevista)
                                 <tr class="hover:bg-gray-50/75 transition">
+                                    <!-- Número de Orden -->
+                                    <td class="px-4 py-4 text-center text-xs font-bold text-gray-500 font-mono">
+                                        {{ ($entrevistas->firstItem() ?? 0) + $loop->index }}
+                                    </td>
+
                                     <!-- Postulante -->
                                     <td class="px-5 py-4">
                                         <div class="font-bold text-gray-900">
@@ -657,14 +664,14 @@
                                         @if(auth()->user()->puedeEditar() || (auth()->user()->esEntrevistador() && $entrevista->docente_entrevistador_id === auth()->id()))
                                             <!-- Continuar o Editar -->
                                             @if($entrevista->esBorrador())
-                                                <a href="{{ route('admin.admision.edit', $entrevista) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500 text-white rounded-lg text-xs font-bold hover:bg-amber-600 shadow-sm transition" title="Continuar llenando la ficha">
+                                                <a href="{{ route('admin.admision.edit', ['entrevista' => $entrevista, 'return_to' => request()->getRequestUri()]) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500 text-white rounded-lg text-xs font-bold hover:bg-amber-600 shadow-sm transition" title="Continuar llenando la ficha">
                                                     <svg class="w-3.5 h-3.5 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                                     </svg>
                                                     Continuar
                                                 </a>
                                             @else
-                                                <a href="{{ route('admin.admision.edit', $entrevista) }}" class="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition inline-block" title="Editar Ficha">
+                                                <a href="{{ route('admin.admision.edit', ['entrevista' => $entrevista, 'return_to' => request()->getRequestUri()]) }}" class="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition inline-block" title="Editar Ficha">
                                                     <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                                     </svg>
@@ -714,7 +721,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7" class="px-5 py-12 text-center text-gray-500">
+                                    <td colspan="8" class="px-5 py-12 text-center text-gray-500">
                                         <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                         </svg>
@@ -724,7 +731,7 @@
                                             <a href="{{ route('admin.admision.index', ['ano_postula' => 'todos']) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-900 text-white rounded-lg text-xs font-semibold hover:bg-gray-800 transition shadow-sm">
                                                 Ver Todas las Fichas (Todos los Años)
                                             </a>
-                                            <a href="{{ route('admin.admision.create') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition shadow-sm">
+                                            <a href="{{ route('admin.admision.create', ['return_to' => request()->getRequestUri()]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition shadow-sm">
                                                 Nueva Entrevista en Línea
                                             </a>
                                         </div>
@@ -913,6 +920,7 @@
                         <template x-if="selectedEntrevista">
                             <form method="POST" :action="`{{ url('admin/admision') }}/${selectedEntrevista.id}/matricular`">
                                 @csrf
+                                <input type="hidden" name="return_to" value="{{ request()->getRequestUri() }}">
                                 <div class="bg-white px-6 pt-6 pb-4">
                                     <div class="flex items-center justify-between pb-3 border-b border-gray-100">
                                         <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
