@@ -104,6 +104,12 @@ class AdmisionController extends Controller
             }
         }
 
+        if ($fechaEntrevista = trim((string) $request->get('fecha_entrevista', ''))) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaEntrevista)) {
+                $query->whereDate('fecha_entrevista', $fechaEntrevista);
+            }
+        }
+
         // Métricas del docente
         $baseMetrics = EntrevistaAdmision::where('docente_entrevistador_id', $docenteId);
         if ($anoPostula) {

@@ -156,7 +156,7 @@
 
             <!-- Filtros -->
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
-                <form method="GET" action="{{ route('docente.admision.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+                <form method="GET" action="{{ route('docente.admision.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Año Postulación</label>
                         <select name="ano_postula" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 font-semibold">
@@ -185,6 +185,11 @@
                             <option value="nuevo_ingresante" {{ request('estado') === 'nuevo_ingresante' ? 'selected' : '' }}>Nuevo Ingresante</option>
                             <option value="matriculado" {{ request('estado') === 'matriculado' ? 'selected' : '' }}>Matriculado</option>
                         </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Fecha de Entrevista</label>
+                        <input type="date" name="fecha_entrevista" value="{{ request('fecha_entrevista') }}" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                     </div>
 
                     <div>

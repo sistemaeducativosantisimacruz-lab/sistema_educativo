@@ -380,7 +380,7 @@
 
             <!-- Panel de Filtros -->
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
-                <form method="GET" action="{{ route('admin.admision.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                <form method="GET" action="{{ route('admin.admision.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                     <!-- Año -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Año Postulación</label>
@@ -435,8 +435,27 @@
                         </select>
                     </div>
 
-                    <!-- Búsqueda -->
+                    <!-- Docente Entrevistador -->
                     <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Entrevistador</label>
+                        <select name="docente_id" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                            <option value="">Todos los Entrevistadores</option>
+                            @foreach(($entrevistadoresConEntrevistas ?? collect()) as $entrevistador)
+                                <option value="{{ $entrevistador->id }}" {{ (string) request('docente_id') === (string) $entrevistador->id ? 'selected' : '' }}>
+                                    {{ $entrevistador->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <!-- Fecha de Entrevista -->
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Fecha de Entrevista</label>
+                        <input type="date" name="fecha_entrevista" value="{{ request('fecha_entrevista') }}" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+
+                    <!-- Búsqueda -->
+                    <div class="lg:col-span-2">
                         <label class="block text-xs font-medium text-gray-600 mb-1">Buscar (DNI / Nombre)</label>
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Ej. 74839201 o Torres" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                     </div>

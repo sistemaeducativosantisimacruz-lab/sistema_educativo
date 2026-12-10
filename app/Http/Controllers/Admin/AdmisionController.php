@@ -130,6 +130,13 @@ class AdmisionController extends Controller
             $query->where('docente_entrevistador_id', $docenteId);
         }
 
+        // Filtro por fecha de entrevista
+        if ($fechaEntrevista = trim((string) $request->get('fecha_entrevista', ''))) {
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaEntrevista)) {
+                $query->whereDate('fecha_entrevista', $fechaEntrevista);
+            }
+        }
+
         // Métricas / KPIs calculadas sobre el año seleccionado (o global si se filtran todos)
         $baseMetrics = EntrevistaAdmision::query();
         if ($anoPostula) {
@@ -188,6 +195,16 @@ class AdmisionController extends Controller
             ->orderBy('name')
             ->get();
 
+        $entrevistadoresIdsQuery = EntrevistaAdmision::whereNotNull('docente_entrevistador_id');
+        if ($anoPostula) {
+            $entrevistadoresIdsQuery->where('ano_lectivo_postula', $anoPostula);
+        }
+        $entrevistadoresIds = $entrevistadoresIdsQuery->distinct()->pluck('docente_entrevistador_id')->toArray();
+
+        $entrevistadoresConEntrevistas = User::whereIn('id', $entrevistadoresIds)
+            ->orderBy('name')
+            ->get();
+
         $gradosPostulaDisponibles = EntrevistaAdmision::select('grado_postula')
             ->distinct()
             ->orderBy('grado_postula')
@@ -223,6 +240,7 @@ class AdmisionController extends Controller
             'bimestresCerrados',
             'gradoSecciones',
             'docentes',
+            'entrevistadoresConEntrevistas',
             'docentesParaAsignar',
             'directivosParaAsignar',
             'gradosPostulaDisponibles',

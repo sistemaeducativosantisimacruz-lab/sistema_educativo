@@ -2404,4 +2404,94 @@ class EntrevistasAdmisionTest extends TestCase
         $this->assertSame($this->docenteUser1->id, $ent->fresh()->docente_entrevistador_id);
         $this->assertSame('completada', $ent->fresh()->estado_entrevista);
     }
+
+    public function test_filtros_entrevistas_por_fecha_y_entrevistador_con_entrevistas(): void
+    {
+        $docenteSinEntrevistas = User::create([
+            'name' => 'PROF. SIN ENTREVISTAS',
+            'email' => 'sin.entrevistas@santacruz.edu.pe',
+            'dni' => '29998887',
+            'password' => bcrypt('password'),
+            'role_id' => $this->docenteUser1->role_id,
+            'must_change_password' => false,
+        ]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '77001122',
+            'estudiante_nombres' => 'ANDRES',
+            'estudiante_apellido_paterno' => 'RAMOS',
+            'estudiante_apellido_materno' => 'SOLIS',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+            'fecha_entrevista' => '2026-12-08',
+            'estado' => 'nuevo_ingresante',
+            'estado_entrevista' => 'completada',
+        ]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_dni' => '77003344',
+            'estudiante_nombres' => 'VALERIA',
+            'estudiante_apellido_paterno' => 'MENDOZA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'docente_entrevistador_id' => $this->docenteUser2->id,
+            'fecha_entrevista' => '2026-12-10',
+            'estado' => 'nuevo_ingresante',
+            'estado_entrevista' => 'completada',
+        ]);
+
+        // 1. El filtro de entrevistadores muestra únicamente a quienes han entrevistado
+        $indexSinFiltro = $this->actingAs($this->adminUser)->get(route('admin.admision.index', ['ano_postula' => 2027]));
+        $indexSinFiltro->assertStatus(200)
+            ->assertViewHas('entrevistadoresConEntrevistas', function ($lista) use ($docenteSinEntrevistas) {
+                $ids = $lista->pluck('id')->all();
+                return in_array($this->docenteUser1->id, $ids, true)
+                    && in_array($this->docenteUser2->id, $ids, true)
+                    && !in_array($docenteSinEntrevistas->id, $ids, true);
+            });
+
+        // 2. Filtro por docente entrevistador
+        $porDocente = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'ano_postula' => 2027,
+            'docente_id' => $this->docenteUser1->id,
+        ]));
+        $porDocente->assertStatus(200)
+            ->assertSee('RAMOS')
+            ->assertDontSee('MENDOZA');
+
+        // 3. Filtro por fecha de entrevista
+        $porFecha = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'ano_postula' => 2027,
+            'fecha_entrevista' => '2026-12-10',
+        ]));
+        $porFecha->assertStatus(200)
+            ->assertSee('MENDOZA')
+            ->assertDontSee('RAMOS');
+
+        // 4. Filtro combinado en admin y filtro por fecha en vista docente
+        $combinado = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'ano_postula' => 2027,
+            'docente_id' => $this->docenteUser2->id,
+            'fecha_entrevista' => '2026-12-10',
+        ]));
+        $combinado->assertStatus(200)
+            ->assertSee('MENDOZA')
+            ->assertDontSee('RAMOS');
+
+        $docentePorFecha = $this->actingAs($this->docenteUser1)->get(route('docente.admision.index', [
+            'ano_postula' => 2027,
+            'fecha_entrevista' => '2026-12-08',
+        ]));
+        $docentePorFecha->assertStatus(200)->assertSee('RAMOS');
+
+        $docenteOtraFecha = $this->actingAs($this->docenteUser1)->get(route('docente.admision.index', [
+            'ano_postula' => 2027,
+            'fecha_entrevista' => '2026-12-10',
+        ]));
+        $docenteOtraFecha->assertStatus(200)->assertDontSee('RAMOS');
+    }
 }
