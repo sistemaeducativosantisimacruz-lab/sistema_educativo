@@ -164,7 +164,7 @@ class EntrevistaImportService
                 'apoderado_parentesco' => $this->resolverParentescoApoderado($datos),
 
                 'respuestas_cuestionario' => $cuestionario,
-                'docente_entrevistador_id' => $docenteId,
+                'docente_entrevistador_id' => $entrevista->docente_entrevistador_id ?: $docenteId,
                 'fecha_entrevista' => $fechaEntrevista,
                 'resultado_conformidad' => $resultadoConformidad,
                 'estado' => 'nuevo_ingresante',
@@ -1329,6 +1329,9 @@ class EntrevistaImportService
             if (empty($dniEstudiante)) {
                 unset($payload['estudiante_dni']);
             }
+            if (!empty($entrevista->docente_entrevistador_id)) {
+                unset($payload['docente_entrevistador_id']);
+            }
             $entrevista->update($payload);
             return $entrevista;
         }
@@ -1344,6 +1347,9 @@ class EntrevistaImportService
                 ->first();
 
             if ($borradorExistente) {
+                if (!empty($borradorExistente->docente_entrevistador_id)) {
+                    unset($payload['docente_entrevistador_id']);
+                }
                 $borradorExistente->update($payload);
                 return $borradorExistente;
             }

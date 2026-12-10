@@ -27,7 +27,7 @@
                         </span>
                     </h2>
                     <p class="text-xs text-gray-700 mt-0.5">
-                        Proceso de Admisión y Continuidad (Paso de Grado) · Docente Entrevistador: <strong class="text-black font-black">{{ Auth::user()->name }}</strong>
+                        Proceso de Admisión y Continuidad (Paso de Grado) · Entrevistador: <strong class="text-black font-black">{{ ($entrevista->id && $entrevista->docenteEntrevistador) ? $entrevista->docenteEntrevistador->name : Auth::user()->name }}</strong>
                     </p>
                 </div>
             </div>
@@ -80,8 +80,10 @@
             observaciones: '{{ addslashes($entrevista->observaciones ?? '') }}',
 
             // Rutas AJAX
+            userId: {{ (int) Auth::id() }},
             storeUrl: '{{ $routeStore }}',
             cerrarUrlTemplate: '{{ $routeCerrar }}',
+            editUrlTemplate: '{{ $routeEdit ?? '' }}',
             buscarEstudiantesUrl: '{{ $routeBuscarEstudiantes }}',
             backUrl: '{{ $routeBack }}',
             csrfToken: '{{ csrf_token() }}',
@@ -101,15 +103,17 @@
                             Guardando automáticamente...
                         </span>
                     </template>
-                    <template x-if="!isSaving && autosaveError">
-                        <span class="inline-flex items-center gap-1.5 text-xs text-red-700 font-bold" :title="autosaveError">
-                            <svg class="w-4 h-4 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <template x-if="!isSaving && (isOffline || hasUnsyncedLocalDraft || autosaveError)">
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold"
+                              :class="(isOffline || hasUnsyncedLocalDraft) ? 'text-amber-800' : 'text-red-700'"
+                              :title="autosaveError || 'Cambios respaldados localmente en este navegador'">
+                            <svg class="w-4 h-4 shrink-0" :class="(isOffline || hasUnsyncedLocalDraft) ? 'text-amber-600' : 'text-red-600'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                             </svg>
-                            <span x-text="autosaveError"></span>
+                            <span x-text="isOffline ? 'Sin señal · Respaldo local seguro (se subirá al volver el internet)' : (autosaveError ? `${autosaveError} · Respaldo local activo` : 'Respaldo local activo · Sincronizando...')"></span>
                         </span>
                     </template>
-                    <template x-if="!isSaving && !autosaveError && lastSaved">
+                    <template x-if="!isSaving && !isOffline && !hasUnsyncedLocalDraft && !autosaveError && lastSaved">
                         <span class="inline-flex items-center gap-1.5 text-xs text-emerald-800 font-bold">
                             <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
@@ -117,8 +121,8 @@
                             <span x-text="`Guardado a las ${lastSaved}`"></span>
                         </span>
                     </template>
-                    <template x-if="!isSaving && !autosaveError && !lastSaved">
-                        <span class="text-xs text-gray-600 font-semibold">Autoguardado activado</span>
+                    <template x-if="!isSaving && !isOffline && !hasUnsyncedLocalDraft && !autosaveError && !lastSaved">
+                        <span class="text-xs text-gray-600 font-semibold">Autoguardado y respaldo local activados</span>
                     </template>
                 </div>
 
@@ -1455,9 +1459,9 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-black uppercase tracking-wider mb-2 text-white">Docente Entrevistador a Cargo</label>
+                        <label class="block text-xs font-black uppercase tracking-wider mb-2 text-white">Entrevistador a Cargo</label>
                         <div class="p-2.5 bg-gray-900 rounded-xl border border-gray-700 text-xs text-white font-bold">
-                            <strong>{{ Auth::user()->name }}</strong>
+                            <strong>{{ ($entrevista->id && $entrevista->docenteEntrevistador) ? $entrevista->docenteEntrevistador->name : Auth::user()->name }}</strong>
                         </div>
                     </div>
 
@@ -1824,15 +1828,197 @@
                 dni: ''
             },
 
-            // Estados de guardado
+            // Estados de guardado y respaldo offline/local
             isSaving: false,
             isClosing: false,
+            isOffline: typeof navigator !== 'undefined' ? !navigator.onLine : false,
+            hasUnsyncedLocalDraft: false,
             lastSaved: null,
             pendingAutosave: false,
             autosaveError: null,
+            saveSeq: 0,
+            localCacheTimer: null,
+            syncRetryTimer: null,
+            tabToken: null,
             debounceTimer: null,
 
-            initForm() {
+            obtenerTabToken() {
+                if (this.tabToken) return this.tabToken;
+                const ssKey = `sge_entrevista_tab_token_${config.userId || 0}`;
+                try {
+                    let token = window.sessionStorage ? window.sessionStorage.getItem(ssKey) : null;
+                    if (!token) {
+                        token = (window.crypto && window.crypto.randomUUID)
+                            ? window.crypto.randomUUID()
+                            : ('tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
+                        if (window.sessionStorage) window.sessionStorage.setItem(ssKey, token);
+                    }
+                    this.tabToken = token;
+                    return token;
+                } catch (_) {
+                    this.tabToken = 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+                    return this.tabToken;
+                }
+            },
+
+            limpiarTabToken() {
+                try {
+                    const ssKey = `sge_entrevista_tab_token_${config.userId || 0}`;
+                    if (window.sessionStorage) window.sessionStorage.removeItem(ssKey);
+                } catch (_) {}
+                this.tabToken = null;
+            },
+
+            obtenerClaveCacheLocal(overrideId = null) {
+                const uid = config.userId || 0;
+                const id = overrideId !== null ? overrideId : this.entrevistaId;
+                if (id) {
+                    return `sge_entrevista_draft_u${uid}_id_${id}`;
+                }
+                return `sge_entrevista_draft_u${uid}_tab_${this.obtenerTabToken()}`;
+            },
+
+            construirSnapshotLocal() {
+                return {
+                    anoLectivo: this.anoLectivo,
+                    nivel: this.nivel,
+                    gradoPostula: this.gradoPostula,
+                    estudianteDni: this.estudianteDni,
+                    estudianteNombres: this.estudianteNombres,
+                    estudianteApellidoPaterno: this.estudianteApellidoPaterno,
+                    estudianteApellidoMaterno: this.estudianteApellidoMaterno,
+                    estudianteSexo: this.estudianteSexo,
+                    estudianteFechaNacimiento: this.estudianteFechaNacimiento,
+                    colegioProcedencia: this.colegioProcedencia,
+                    padreDni: this.padreDni,
+                    padreNombres: this.padreNombres,
+                    padreTelefono: this.padreTelefono,
+                    padreOcupacion: this.padreOcupacion,
+                    padreGradoEstudios: this.padreGradoEstudios,
+                    padreDomicilio: this.padreDomicilio,
+                    madreDni: this.madreDni,
+                    madreNombres: this.madreNombres,
+                    madreTelefono: this.madreTelefono,
+                    madreOcupacion: this.madreOcupacion,
+                    madreGradoEstudios: this.madreGradoEstudios,
+                    madreDomicilio: this.madreDomicilio,
+                    apoderadoDni: this.apoderadoDni,
+                    apoderadoNombres: this.apoderadoNombres,
+                    apoderadoTelefono: this.apoderadoTelefono,
+                    apoderadoOcupacion: this.apoderadoOcupacion,
+                    apoderadoGradoEstudios: this.apoderadoGradoEstudios,
+                    apoderadoDomicilio: this.apoderadoDomicilio,
+                    apoderadoParentesco: this.apoderadoParentesco,
+                    apoderadoRol: this.apoderadoRol,
+                    respuestas: JSON.parse(JSON.stringify(this.respuestas || {})),
+                    hermanosDatos: JSON.parse(JSON.stringify(this.hermanosDatos || [])),
+                    personasRecogen: JSON.parse(JSON.stringify(this.personasRecogen || [])),
+                    conformidad: this.conformidad,
+                    fechaEntrevista: this.fechaEntrevista,
+                    observaciones: this.observaciones,
+                };
+            },
+
+            guardarEnCacheLocal(sincronizado = false) {
+                try {
+                    const key = this.obtenerClaveCacheLocal();
+                    const data = {
+                        v: 1,
+                        entrevistaId: this.entrevistaId,
+                        userId: config.userId || 0,
+                        localUpdatedAt: Date.now(),
+                        synced: Boolean(sincronizado),
+                        lastServerSavedAt: this.lastSaved,
+                        saveSeq: this.saveSeq,
+                        snapshot: this.construirSnapshotLocal(),
+                    };
+                    window.localStorage.setItem(key, JSON.stringify(data));
+                } catch (e) {
+                    console.warn('No se pudo escribir respaldo en navegador:', e);
+                }
+            },
+
+            promoverCacheLocalAlId(nuevoId, viejoClaveTab = null) {
+                if (!nuevoId) return;
+                this.entrevistaId = nuevoId;
+                try {
+                    if (viejoClaveTab && viejoClaveTab !== this.obtenerClaveCacheLocal(nuevoId)) {
+                        window.localStorage.removeItem(viejoClaveTab);
+                    }
+                } catch (_) {}
+                if (config.editUrlTemplate && config.editUrlTemplate.includes('__ID__') && !window.location.pathname.includes('/editar')) {
+                    try {
+                        const newUrl = config.editUrlTemplate.replace('__ID__', nuevoId);
+                        window.history.replaceState(null, '', newUrl);
+                    } catch (_) {}
+                }
+            },
+
+            eliminarCacheLocal() {
+                try {
+                    window.localStorage.removeItem(this.obtenerClaveCacheLocal());
+                    if (this.tabToken) {
+                        window.localStorage.removeItem(`sge_entrevista_draft_u${config.userId || 0}_tab_${this.tabToken}`);
+                    }
+                } catch (_) {}
+                this.hasUnsyncedLocalDraft = false;
+            },
+
+            restaurarDesdeCacheLocal() {
+                try {
+                    const key = this.obtenerClaveCacheLocal();
+                    const raw = window.localStorage.getItem(key);
+                    if (!raw) return false;
+                    const parsed = JSON.parse(raw);
+                    if (!parsed || !parsed.snapshot) return false;
+
+                    // Expiración suave tras 48h para evitar datos obsoletos antiguos
+                    if (parsed.localUpdatedAt && (Date.now() - parsed.localUpdatedAt > 48 * 3600 * 1000)) {
+                        window.localStorage.removeItem(key);
+                        return false;
+                    }
+
+                    // Solo restaurar automáticamente si quedó pendiente de sincronizar con el servidor
+                    if (parsed.synced === true) return false;
+
+                    const s = parsed.snapshot;
+                    const camposDirectos = [
+                        'anoLectivo', 'nivel', 'gradoPostula', 'estudianteDni', 'estudianteNombres',
+                        'estudianteApellidoPaterno', 'estudianteApellidoMaterno', 'estudianteSexo',
+                        'estudianteFechaNacimiento', 'colegioProcedencia',
+                        'padreDni', 'padreNombres', 'padreTelefono', 'padreOcupacion', 'padreGradoEstudios', 'padreDomicilio',
+                        'madreDni', 'madreNombres', 'madreTelefono', 'madreOcupacion', 'madreGradoEstudios', 'madreDomicilio',
+                        'apoderadoDni', 'apoderadoNombres', 'apoderadoTelefono', 'apoderadoOcupacion', 'apoderadoGradoEstudios', 'apoderadoDomicilio', 'apoderadoParentesco',
+                        'apoderadoRol', 'conformidad', 'fechaEntrevista', 'observaciones'
+                    ];
+                    camposDirectos.forEach(c => {
+                        if (s[c] !== undefined) this[c] = s[c];
+                    });
+                    if (s.respuestas && typeof s.respuestas === 'object') {
+                        this.respuestas = Object.assign({}, this.respuestas, s.respuestas);
+                    }
+                    if (Array.isArray(s.hermanosDatos)) {
+                        this.hermanosDatos = s.hermanosDatos;
+                    }
+                    if (Array.isArray(s.personasRecogen)) {
+                        this.personasRecogen = s.personasRecogen;
+                    }
+
+                    this.hasUnsyncedLocalDraft = true;
+                    this.pendingAutosave = true;
+                    return true;
+                } catch (e) {
+                    console.warn('No se pudo restaurar respaldo local:', e);
+                    return false;
+                }
+            },
+
+            sincronizarEstadoDerivadoInicial() {
+                this.viveConSelected = [];
+                this.viveConOtro = '';
+                this.eucaristiaDiasSelected = [];
+                this.eucaristiaDiaOtro = '';
+
                 // Parsear vive_con inicial si existe (compatible con listas del Excel)
                 if (this.respuestas.vive_con) {
                     const partes = this.respuestas.vive_con.split(',').map(s => s.trim());
@@ -1910,6 +2096,65 @@
 
                 // Detectar si el apoderado guardado corresponde al padre o a la madre
                 this.detectarApoderadoRolInicial();
+            },
+
+            initForm() {
+                const restaurado = this.restaurarDesdeCacheLocal();
+                this.sincronizarEstadoDerivadoInicial();
+
+                window.addEventListener('online', () => {
+                    this.isOffline = false;
+                    if (!this.isClosing && (this.hasUnsyncedLocalDraft || this.pendingAutosave)) {
+                        this.guardarProgresoAutomatico();
+                    }
+                });
+
+                window.addEventListener('offline', () => {
+                    this.isOffline = true;
+                    this.guardarEnCacheLocal(false);
+                });
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'visible' && navigator.onLine && !this.isClosing) {
+                        if (this.hasUnsyncedLocalDraft || this.pendingAutosave) {
+                            this.guardarProgresoAutomatico();
+                        }
+                    }
+                });
+
+                window.addEventListener('beforeunload', (e) => {
+                    if (!this.isClosing && (this.isSaving || this.pendingAutosave || this.hasUnsyncedLocalDraft)) {
+                        this.guardarEnCacheLocal(false);
+                        e.preventDefault();
+                        e.returnValue = '';
+                    }
+                });
+
+                // Reintento automático en segundo plano mientras existan cambios sin sincronizar
+                this.syncRetryTimer = setInterval(() => {
+                    if (!this.isClosing && !this.isSaving && navigator.onLine && (this.pendingAutosave || this.hasUnsyncedLocalDraft)) {
+                        this.guardarProgresoAutomatico();
+                    }
+                }, 8000);
+
+                if (restaurado) {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            toast: true,
+                            position: 'top-end',
+                            icon: 'info',
+                            title: 'Respaldo local recuperado. Sincronizando con el servidor...',
+                            showConfirmButton: false,
+                            timer: 4000,
+                            timerProgressBar: true
+                        });
+                    }
+                    setTimeout(() => {
+                        if (navigator.onLine && !this.isClosing) {
+                            this.guardarProgresoAutomatico();
+                        }
+                    }, 500);
+                }
             },
 
             detectarApoderadoRolInicial() {
@@ -2399,8 +2644,18 @@
 
             triggerAutosave() {
                 clearTimeout(this.debounceTimer);
+                clearTimeout(this.localCacheTimer);
                 if (this.isClosing) return;
+
+                this.saveSeq++;
                 this.pendingAutosave = true;
+                this.hasUnsyncedLocalDraft = true;
+
+                // Respaldo inmediato en navegador ante pérdida de internet o recarga
+                this.localCacheTimer = setTimeout(() => {
+                    this.guardarEnCacheLocal(false);
+                }, 150);
+
                 this.debounceTimer = setTimeout(() => {
                     this.guardarProgresoAutomatico();
                 }, 1200);
@@ -2423,6 +2678,7 @@
                 const data = await res.json();
                 if (data && data.csrf_token) {
                     config.csrfToken = data.csrf_token;
+                    window.__csrfToken = data.csrf_token;
                     const meta = document.querySelector('meta[name="csrf-token"]');
                     if (meta) meta.setAttribute('content', data.csrf_token);
                     return true;
@@ -2431,6 +2687,11 @@
             },
 
             async postJsonConReintentoCsrf(url, payload, reintentado = false) {
+                if (window.__csrfToken) {
+                    config.csrfToken = window.__csrfToken;
+                }
+                payload._token = config.csrfToken;
+
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 25000);
 
@@ -2454,23 +2715,29 @@
                             payload._token = config.csrfToken;
                             return await this.postJsonConReintentoCsrf(url, payload, true);
                         }
-                        throw new Error('Su sesión expiró o cambió de pestaña. Recargue la página para continuar sin perder cambios.');
+                        throw new Error('Su sesión expiró o cambió de pestaña. Recargue la página (su respaldo local está seguro).');
+                    }
+
+                    if (res.status >= 500 && !reintentado) {
+                        // Reintento único automático si Vercel/Postgres sufrió un corte transitorio 500
+                        await new Promise(resolve => setTimeout(resolve, 600));
+                        return await this.postJsonConReintentoCsrf(url, payload, true);
                     }
 
                     if (res.status === 401 || (res.redirected && res.url && res.url.includes('/login'))) {
-                        throw new Error('Su sesión ha finalizado. Vuelva a iniciar sesión para guardar el progreso.');
+                        throw new Error('Su sesión ha finalizado. Vuelva a iniciar sesión (su respaldo local está seguro).');
                     }
 
                     const contentType = res.headers.get('content-type') || '';
                     if (!contentType.includes('application/json')) {
-                        throw new Error(`El servidor devolvió una respuesta inesperada (HTTP ${res.status}). Recargue la página si el problema persiste.`);
+                        throw new Error(`El servidor devolvió una respuesta inesperada (HTTP ${res.status}). Sus avances siguen guardados localmente.`);
                     }
 
                     const data = await res.json();
                     return { res, data };
                 } catch (e) {
                     if (e && e.name === 'AbortError') {
-                        throw new Error('Tiempo de espera agotado al guardar. Verifique su conexión a internet e intente nuevamente.');
+                        throw new Error('Señal lenta o tiempo agotado; el respaldo sigue en este dispositivo.');
                     }
                     throw e;
                 } finally {
@@ -2534,10 +2801,20 @@
 
             async guardarProgresoAutomatico() {
                 if (this.isClosing) return;
+                if (!navigator.onLine) {
+                    this.isOffline = true;
+                    this.guardarEnCacheLocal(false);
+                    return;
+                }
                 if (this.isSaving) {
                     this.pendingAutosave = true;
                     return;
                 }
+
+                this.guardarEnCacheLocal(false);
+                const seqEnviado = this.saveSeq;
+                const claveTabPrevia = !this.entrevistaId ? this.obtenerClaveCacheLocal() : null;
+
                 this.isSaving = true;
                 this.pendingAutosave = false;
 
@@ -2547,20 +2824,37 @@
                     const { res, data } = await this.postJsonConReintentoCsrf(config.storeUrl, payload);
 
                     if (data.success && !this.isClosing) {
-                        this.entrevistaId = data.entrevista_id;
+                        this.isOffline = false;
+                        if (data.entrevista_id && !this.entrevistaId) {
+                            this.promoverCacheLocalAlId(data.entrevista_id, claveTabPrevia);
+                        } else if (data.entrevista_id) {
+                            this.entrevistaId = data.entrevista_id;
+                        }
                         this.lastSaved = data.saved_at || new Date().toLocaleTimeString();
                         this.autosaveError = null;
+
+                        if (this.saveSeq === seqEnviado) {
+                            this.hasUnsyncedLocalDraft = false;
+                            this.guardarEnCacheLocal(true);
+                        } else {
+                            this.pendingAutosave = true;
+                            this.guardarEnCacheLocal(false);
+                        }
                     } else if (!this.isClosing) {
                         this.autosaveError = data.mensaje || data.message || `Error al autoguardar (HTTP ${res.status})`;
+                        this.guardarEnCacheLocal(false);
                     }
                 } catch (e) {
                     console.error('Error en autoguardado:', e);
                     if (!this.isClosing) {
+                        if (!navigator.onLine) this.isOffline = true;
+                        this.hasUnsyncedLocalDraft = true;
                         this.autosaveError = (e && e.message) ? e.message : 'Error al autoguardar progreso';
+                        this.guardarEnCacheLocal(false);
                     }
                 } finally {
                     this.isSaving = false;
-                    if (this.pendingAutosave && !this.isClosing) {
+                    if (this.pendingAutosave && !this.isClosing && navigator.onLine) {
                         setTimeout(() => this.guardarProgresoAutomatico(), 400);
                     }
                 }
@@ -2568,12 +2862,16 @@
 
             async guardarProgresoManual() {
                 clearTimeout(this.debounceTimer);
+                clearTimeout(this.localCacheTimer);
+                this.guardarEnCacheLocal(false);
                 this.pendingAutosave = false;
                 let espera = 0;
                 while (this.isSaving && espera < 75) {
                     await new Promise(resolve => setTimeout(resolve, 80));
                     espera++;
                 }
+                const seqEnviado = ++this.saveSeq;
+                const claveTabPrevia = !this.entrevistaId ? this.obtenerClaveCacheLocal() : null;
                 this.isSaving = true;
                 try {
                     const estadoDestino = this.estadoEntrevistaActual === 'completada' ? 'completada' : 'en_progreso';
@@ -2581,9 +2879,18 @@
                     const { res, data } = await this.postJsonConReintentoCsrf(config.storeUrl, payload);
 
                     if (data.success) {
-                        this.entrevistaId = data.entrevista_id;
+                        this.isOffline = false;
+                        if (data.entrevista_id && !this.entrevistaId) {
+                            this.promoverCacheLocalAlId(data.entrevista_id, claveTabPrevia);
+                        } else if (data.entrevista_id) {
+                            this.entrevistaId = data.entrevista_id;
+                        }
                         this.lastSaved = data.saved_at || new Date().toLocaleTimeString();
                         this.autosaveError = null;
+                        if (this.saveSeq === seqEnviado) {
+                            this.hasUnsyncedLocalDraft = false;
+                            this.guardarEnCacheLocal(true);
+                        }
                         Swal.fire({
                             icon: 'success',
                             title: '¡Progreso Guardado!',
@@ -2594,6 +2901,8 @@
                     } else {
                         const msg = data.mensaje || data.message || `Error al guardar progreso (HTTP ${res.status})`;
                         this.autosaveError = msg;
+                        this.hasUnsyncedLocalDraft = true;
+                        this.guardarEnCacheLocal(false);
                         Swal.fire({
                             icon: 'error',
                             title: 'Error al Guardar',
@@ -2605,6 +2914,8 @@
                 } catch (e) {
                     const msg = (e && e.message) ? e.message : 'No se pudo conectar con el servidor para guardar el progreso.';
                     this.autosaveError = msg;
+                    this.hasUnsyncedLocalDraft = true;
+                    this.guardarEnCacheLocal(false);
                     Swal.fire({
                         icon: 'error',
                         title: 'Error de Conexión',
@@ -2681,6 +2992,9 @@
                         this.estadoEntrevistaActual = 'completada';
                         this.mostrarErroresFaltantes = false;
                         this.autosaveError = null;
+                        if (this.syncRetryTimer) clearInterval(this.syncRetryTimer);
+                        this.eliminarCacheLocal();
+                        this.limpiarTabToken();
                         await Swal.fire({
                             icon: 'success',
                             title: '¡Entrevista Completada!',

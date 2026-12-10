@@ -31,6 +31,7 @@
         "DB_TIMEZONE": "America/Lima",
         "LOG_CHANNEL": "stderr",
         "SESSION_DRIVER": "database",
+        "SESSION_LIFETIME": "480",
         "CACHE_STORE": "database",
         "QUEUE_CONNECTION": "database"
     }

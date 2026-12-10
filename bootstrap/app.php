@@ -46,7 +46,21 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->with('status', 'Tu sesión anterior expiró. Por favor, inicia sesión nuevamente.');
             }
 
-            return null;
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tu token de seguridad expiró. Se actualizará automáticamente.',
+                    'mensaje' => 'Tu token de seguridad expiró. Intenta nuevamente.',
+                ], 419);
+            }
+
+            if ($request->hasSession()) {
+                $request->session()->regenerateToken();
+            }
+
+            $destino = url()->previous() ?: (Auth::check() ? route('dashboard', absolute: false) : route('login', absolute: false));
+            return redirect()->to($destino)
+                ->with('warning', 'La sesión permaneció inactiva un tiempo y se actualizó tu token de seguridad. Intenta la acción nuevamente.');
         };
 
         $exceptions->render(function (TokenMismatchException $e, Request $request) use ($handleExpiredToken) {

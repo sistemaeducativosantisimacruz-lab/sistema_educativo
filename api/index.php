@@ -6,13 +6,21 @@ define('LARAVEL_START', microtime(true));
 
 // Directorio temporal en Vercel (único con permisos de escritura)
 $appStorage = '/tmp/storage';
+$storageDirs = [
+    $appStorage,
+    $appStorage . '/framework',
+    $appStorage . '/framework/cache',
+    $appStorage . '/framework/cache/data',
+    $appStorage . '/framework/views',
+    $appStorage . '/framework/sessions',
+    $appStorage . '/logs',
+    $appStorage . '/bootstrap/cache',
+];
 
-if (!is_dir($appStorage)) {
-    mkdir($appStorage, 0777, true);
-    mkdir($appStorage . '/framework/cache/data', 0777, true);
-    mkdir($appStorage . '/framework/views', 0777, true);
-    mkdir($appStorage . '/framework/sessions', 0777, true);
-    mkdir($appStorage . '/logs', 0777, true);
+foreach ($storageDirs as $dir) {
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0777, true);
+    }
 }
 
 // Configurar zona horaria oficial (Perú UTC-5)

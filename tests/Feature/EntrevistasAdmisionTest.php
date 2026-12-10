@@ -2307,4 +2307,101 @@ class EntrevistasAdmisionTest extends TestCase
         // No puede matricular ni eliminar fichas (acciones exclusivas de admin)
         $this->actingAs($subPrimariaUser->fresh())->delete(route('admin.admision.destroy', $ent))->assertStatus(403);
     }
+
+    public function test_admin_edita_entrevista_preserva_entrevistador_original_y_renderiza_respaldo_local_y_csrf_global(): void
+    {
+        // 1. Docente 1 registra un borrador de entrevista
+        $saveDocente = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), [
+            'entrevista_id' => null,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76123456',
+            'estudiante_nombres' => 'SOFIA',
+            'estudiante_apellido_paterno' => 'VEGA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+            'padre_nombres' => 'CARLOS VEGA',
+            'apoderado_nombres' => 'CARLOS VEGA',
+            'estado_entrevista' => 'en_progreso',
+        ]);
+        $saveDocente->assertStatus(200);
+        $entId = $saveDocente->json('entrevista_id');
+        $ent = EntrevistaAdmision::findOrFail($entId);
+        $this->assertSame($this->docenteUser1->id, $ent->docente_entrevistador_id);
+
+        // 2. Admin abre el formulario de edición: ve el nombre del docente entrevistador original y los helpers de caché local y CSRF
+        $editView = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $ent));
+        $editView->assertStatus(200)
+            ->assertSee($this->docenteUser1->name)
+            ->assertSee('guardarEnCacheLocal', false)
+            ->assertSee('restaurarDesdeCacheLocal', false)
+            ->assertSee('sincronizarCsrfGlobal', false);
+
+        // 3. Admin modifica observaciones / fecha y guarda progreso: NO debe cambiar docente_entrevistador_id al admin
+        $adminSave = $this->actingAs($this->adminUser)->postJson(route('admin.admision.guardar-en-linea'), [
+            'entrevista_id' => $ent->id,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76123456',
+            'estudiante_nombres' => 'SOFIA',
+            'estudiante_apellido_paterno' => 'VEGA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+            'padre_nombres' => 'CARLOS VEGA',
+            'apoderado_nombres' => 'CARLOS VEGA',
+            'fecha_entrevista' => '2026-12-10',
+            'observaciones' => 'Corregido por admin',
+            'estado_entrevista' => 'en_progreso',
+        ]);
+        $adminSave->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertSame($this->docenteUser1->id, $ent->fresh()->docente_entrevistador_id);
+        $this->assertSame('Corregido por admin', $ent->fresh()->observaciones);
+
+        // 4. Admin cierra la entrevista completa: sigue conservando al docente entrevistador original
+        $adminClose = $this->actingAs($this->adminUser)->postJson(route('admin.admision.cerrar', $ent), [
+            'entrevista_id' => $ent->id,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '76123456',
+            'estudiante_nombres' => 'SOFIA',
+            'estudiante_apellido_paterno' => 'VEGA',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+            'padre_nombres' => 'CARLOS VEGA',
+            'apoderado_nombres' => 'CARLOS VEGA',
+            'fecha_entrevista' => '2026-12-10',
+            'observaciones' => 'Cerrada por admin',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            'vive_con' => 'Papá',
+            'hermanos_en_ie' => 'No',
+            'acuerdo_comunion' => 'Sí',
+            'sacramento_bautizo' => 'Sí',
+            'sacramento_eucaristia' => 'Sí',
+            'eucaristia_importante' => 'Sí',
+            'padres_casados' => 'Sí',
+            'enfermedad' => 'No',
+            'norma_horario' => 'Sí',
+            'norma_cabello_trenzado' => 'Sí',
+            'norma_uniforme' => 'Sí',
+            'norma_asistencia' => 'Sí',
+            'compromiso_pago' => 'Sí',
+            'oblig_reuniones_aula' => 'Sí',
+            'oblig_atencion_padres' => 'Sí',
+            'oblig_escuela_padres' => 'Sí',
+            'oblig_conservacion' => 'Sí',
+            'oblig_multa_apafa' => 'Sí',
+            'acuerdo_integracion_aulas' => 'Sí',
+            'autoriza_comunicacion' => 'Sí',
+            'autoriza_fotos_videos' => 'Sí',
+            'autoriza_atencion_medica' => 'Sí',
+            'autoriza_regresa_solo' => 'Sí',
+        ]);
+        $adminClose->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertSame($this->docenteUser1->id, $ent->fresh()->docente_entrevistador_id);
+        $this->assertSame('completada', $ent->fresh()->estado_entrevista);
+    }
 }

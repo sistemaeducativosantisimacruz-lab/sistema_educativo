@@ -53,5 +53,62 @@
             </main>
         </div>
         @stack('scripts')
+        @auth
+        <script>
+            (function () {
+                const csrfUrl = '{{ route('csrf.token') }}';
+                const meta = document.querySelector('meta[name="csrf-token"]');
+                window.__csrfToken = meta ? meta.getAttribute('content') : '';
+                let ultimaSincronizacion = Date.now();
+                let ocultoDesde = null;
+
+                window.sincronizarCsrfGlobal = async function () {
+                    if (!navigator.onLine) return false;
+                    try {
+                        const res = await fetch(csrfUrl, {
+                            method: 'GET',
+                            credentials: 'same-origin',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest'
+                            }
+                        });
+                        const ct = res.headers.get('content-type') || '';
+                        if (!res.ok || !ct.includes('application/json')) return false;
+                        const data = await res.json();
+                        if (data && data.csrf_token) {
+                            window.__csrfToken = data.csrf_token;
+                            if (meta) meta.setAttribute('content', data.csrf_token);
+                            document.querySelectorAll('input[name="_token"]').forEach((input) => {
+                                input.value = data.csrf_token;
+                            });
+                            ultimaSincronizacion = Date.now();
+                            return true;
+                        }
+                    } catch (_) {}
+                    return false;
+                };
+
+                // Mantener activa la sesión y el token CSRF mientras el usuario navega o trabaja
+                setInterval(() => {
+                    if (document.visibilityState === 'visible') {
+                        window.sincronizarCsrfGlobal();
+                    }
+                }, 10 * 60 * 1000);
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.visibilityState === 'hidden') {
+                        ocultoDesde = Date.now();
+                    } else if (document.visibilityState === 'visible') {
+                        const tiempoOculto = ocultoDesde ? (Date.now() - ocultoDesde) : 0;
+                        const desdeUltima = Date.now() - ultimaSincronizacion;
+                        if (tiempoOculto > 120000 || desdeUltima > 10 * 60 * 1000) {
+                            window.sincronizarCsrfGlobal();
+                        }
+                    }
+                });
+            })();
+        </script>
+        @endauth
     </body>
 </html>

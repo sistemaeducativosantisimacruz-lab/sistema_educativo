@@ -243,13 +243,14 @@ class AdmisionController extends Controller
 
         $routeStore = route('docente.admision.guardar-en-linea');
         $routeCerrar = route('docente.admision.cerrar', ['entrevista' => '__ID__']);
+        $routeEdit = route('docente.admision.edit', ['entrevista' => '__ID__']);
         $routeBack = route('docente.admision.index');
         $routeBuscarEstudiantes = route('docente.admision.buscar-estudiantes');
         $esAdmin = false;
 
         return view('admin.admision.form', compact(
             'entrevista', 'anoActual', 'nivel', 'gradosPrimaria', 'gradosSecundaria',
-            'routeStore', 'routeCerrar', 'routeBack', 'routeBuscarEstudiantes', 'esAdmin'
+            'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBuscarEstudiantes', 'esAdmin'
         ));
     }
 
@@ -262,6 +263,7 @@ class AdmisionController extends Controller
             abort(403, 'No tiene autorización para editar esta ficha de entrevista.');
         }
 
+        $entrevista->load('docenteEntrevistador');
         $anoActual = \App\Models\AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
         $nivel = $entrevista->nivel;
         $gradosPrimaria = \App\Models\Grado::where('nivel', 'primaria')->orderBy('orden')->get();
@@ -269,13 +271,14 @@ class AdmisionController extends Controller
 
         $routeStore = route('docente.admision.guardar-en-linea');
         $routeCerrar = route('docente.admision.cerrar', ['entrevista' => $entrevista->id]);
+        $routeEdit = route('docente.admision.edit', ['entrevista' => '__ID__']);
         $routeBack = route('docente.admision.index');
         $routeBuscarEstudiantes = route('docente.admision.buscar-estudiantes');
         $esAdmin = false;
 
         return view('admin.admision.form', compact(
             'entrevista', 'anoActual', 'nivel', 'gradosPrimaria', 'gradosSecundaria',
-            'routeStore', 'routeCerrar', 'routeBack', 'routeBuscarEstudiantes', 'esAdmin'
+            'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBuscarEstudiantes', 'esAdmin'
         ));
     }
 
