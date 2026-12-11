@@ -793,6 +793,9 @@ class AdmisionController extends Controller
             if (!$esAdmin && $existente->docente_entrevistador_id !== auth()->id()) {
                 abort(403, 'No tiene permiso para modificar esta ficha.');
             }
+            if (!empty($existente->docente_entrevistador_id)) {
+                $docenteId = (int) $existente->docente_entrevistador_id;
+            }
             if ($existente->estaCompletada()) {
                 $estadoSolicitado = 'completada';
             }
@@ -839,7 +842,9 @@ class AdmisionController extends Controller
         if (!$esAdmin && $entrevista->docente_entrevistador_id !== auth()->id()) {
             abort(403, 'No tiene permiso para cerrar esta ficha.');
         }
-        $docenteId = ($esAdmin && $request->filled('docente_id')) ? (int) $request->docente_id : auth()->id();
+        $docenteId = $entrevista->docente_entrevistador_id
+            ? (int) $entrevista->docente_entrevistador_id
+            : (($esAdmin && $request->filled('docente_id')) ? (int) $request->docente_id : auth()->id());
 
         try {
             $entrevista = $service->guardarEntrevistaEnLinea($request->all(), $docenteId, $entrevista->id, 'completada');

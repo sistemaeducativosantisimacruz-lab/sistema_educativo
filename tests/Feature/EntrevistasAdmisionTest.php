@@ -2658,4 +2658,105 @@ class EntrevistasAdmisionTest extends TestCase
         ]);
         $delResp->assertRedirect('/admin/admision?ano_postula=2027&nivel=primaria&page=2');
     }
+
+    public function test_admin_cierra_entrevista_preserva_entrevistador_original_y_permite_no_regresa_solo_sin_personas_recogen(): void
+    {
+        $cuestionarioBase = [
+            'vive_con' => 'Mamá',
+            'hermanos_en_ie' => 'No',
+            'acuerdo_comunion' => 'Sí',
+            'sacramento_bautizo' => 'Sí',
+            'sacramento_eucaristia' => 'No',
+            'eucaristia_importante' => 'Sí',
+            'padres_casados' => 'No',
+            'estado_conyugal' => 'Separados',
+            'enfermedad' => 'No',
+            'norma_horario' => 'Sí',
+            'norma_cabello_trenzado' => 'Sí',
+            'norma_uniforme' => 'Sí',
+            'norma_asistencia' => 'Sí',
+            'compromiso_pago' => 'Sí',
+            'oblig_reuniones_aula' => 'Sí',
+            'oblig_atencion_padres' => 'Sí',
+            'oblig_escuela_padres' => 'Sí',
+            'oblig_eucaristia' => 'Sí',
+            'oblig_conservacion' => 'Sí',
+            'oblig_multa_apafa' => 'Sí',
+            'acuerdo_integracion_aulas' => 'Sí',
+            'autoriza_comunicacion' => 'Sí',
+            'autoriza_fotos_videos' => 'Sí',
+            'autoriza_actividades' => 'Sí',
+            'autoriza_atencion_medica' => 'Sí',
+            'autoriza_regresa_solo' => 'No',
+        ];
+
+        $entrevistaDocente = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79555666',
+            'estudiante_nombres' => 'CAMILA',
+            'estudiante_apellido_paterno' => 'TORRES',
+            'estudiante_apellido_materno' => 'RUIZ',
+            'estudiante_sexo' => 'F',
+            'madre_nombres' => 'ROSA RUIZ',
+            'apoderado_nombres' => 'ROSA RUIZ',
+            'apoderado_parentesco' => 'MADRE',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+            'estado_entrevista' => 'en_progreso',
+            'estado' => 'nuevo_ingresante',
+            'respuestas_cuestionario' => $cuestionarioBase,
+        ]);
+
+        // Verificar que la vista no obliga a registrar personasRecogen
+        $viewResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevistaDocente));
+        $viewResp->assertStatus(200);
+        $viewResp->assertDontSee("key: 'personasRecogen'", false);
+
+        // El admin registra y cierra marcando CONFORME aun sin personas autorizadas a recoger
+        $closeResp = $this->actingAs($this->adminUser)->postJson(route('admin.admision.cerrar', $entrevistaDocente), [
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79555666',
+            'estudiante_nombres' => 'CAMILA',
+            'estudiante_apellido_paterno' => 'TORRES',
+            'estudiante_apellido_materno' => 'RUIZ',
+            'estudiante_sexo' => 'F',
+            'madre_nombres' => 'ROSA RUIZ',
+            'apoderado_nombres' => 'ROSA RUIZ',
+            'apoderado_parentesco' => 'MADRE',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            'personas_recogen' => [],
+            ...$cuestionarioBase,
+        ]);
+        $closeResp->assertStatus(200)->assertJson(['success' => true]);
+
+        // Confirmar que se cerró con CONFORME y mantuvo al docente original como entrevistador
+        $entrevistaActualizada = $entrevistaDocente->fresh();
+        $this->assertEquals('completada', $entrevistaActualizada->estado_entrevista);
+        $this->assertEquals('CONFORME', $entrevistaActualizada->resultado_conformidad);
+        $this->assertEquals($this->docenteUser1->id, $entrevistaActualizada->docente_entrevistador_id);
+        $this->assertNotEquals($this->adminUser->id, $entrevistaActualizada->docente_entrevistador_id);
+
+        // Si el admin vuelve a guardar por guardarEnLinea después de cerrada, sigue manteniendo al docente original
+        $saveResp = $this->actingAs($this->adminUser)->postJson(route('admin.admision.guardar-en-linea'), [
+            'entrevista_id' => $entrevistaDocente->id,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79555666',
+            'estudiante_nombres' => 'CAMILA',
+            'estudiante_apellido_paterno' => 'TORRES',
+            'estudiante_apellido_materno' => 'RUIZ',
+            'estudiante_sexo' => 'F',
+            'apoderado_nombres' => 'ROSA RUIZ',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            ...$cuestionarioBase,
+        ]);
+        $saveResp->assertStatus(200)->assertJson(['success' => true]);
+        $this->assertEquals($this->docenteUser1->id, $entrevistaDocente->fresh()->docente_entrevistador_id);
+    }
 }

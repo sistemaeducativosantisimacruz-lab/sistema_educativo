@@ -1320,8 +1320,6 @@ class EntrevistaImportService
                 if (empty($cuestionario['autoriza_atencion_medica'])) $faltantes[] = 'Autorización: Atención médica';
                 if (empty($cuestionario['autoriza_regresa_solo'])) {
                     $faltantes[] = 'Autorización: Retiro del estudiante (¿Regresa solo?)';
-                } elseif ($cuestionario['autoriza_regresa_solo'] === 'No' && empty($cuestionario['recoge_nombre']) && empty($personasRecogen)) {
-                    $faltantes[] = 'Persona(s) autorizada(s) a recoger al estudiante';
                 }
 
                 if (!empty($faltantes)) {

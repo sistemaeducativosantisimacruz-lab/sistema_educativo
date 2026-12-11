@@ -1322,15 +1322,13 @@
                         </div>
                     </div>
 
-                    <!-- PANEL DE PERSONAS AUTORIZADAS A RECOGER (CUANDO NO REGRESA SOLO) -->
-                    <div x-show="respuestas.autoriza_regresa_solo === 'No'" x-cloak class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 space-y-3 transition"
-                         :class="{ 'campo-faltante': esCampoFaltante('personasRecogen') }"
-                         :data-faltante="esCampoFaltante('personasRecogen') ? '1' : null">
+                    <!-- PANEL DE PERSONAS AUTORIZADAS A RECOGER (OPCIONAL CUANDO NO REGRESA SOLO) -->
+                    <div x-show="respuestas.autoriza_regresa_solo === 'No'" x-cloak class="p-4 rounded-xl bg-gray-50 border-2 border-gray-400 space-y-3 transition">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-300 pb-2">
                             <div>
                                 <h4 class="text-xs font-black text-black uppercase tracking-wider flex items-center gap-2">
                                     <span>Personas Autorizadas a Recoger al Estudiante</span>
-                                    <span class="text-rose-600 font-black">*</span>
+                                    <span class="text-gray-600 font-bold text-[10px] lowercase">(opcional)</span>
                                 </h4>
                                 <p class="text-[11px] text-black font-bold">
                                     Añada a los familiares, apoderados o personas de confianza que pueden retirar al alumno (mamá, abuela, tíos, movilidad, etc.).
@@ -1467,8 +1465,8 @@
                                     </template>
                                     <template x-if="personasRecogen.length === 0">
                                         <tr>
-                                            <td colspan="4" class="p-3 text-center text-rose-600 font-bold italic bg-rose-50">
-                                                Aún no ha agregado personas autorizadas a recoger al estudiante. Ingrese los datos en el recuadro superior y presione "+ Añadir".
+                                            <td colspan="4" class="p-3 text-center text-gray-600 font-semibold italic bg-gray-50">
+                                                No hay personas autorizadas registradas (opcional). Si desea agregar una, ingrese los datos arriba y presione "+ Añadir".
                                             </td>
                                         </tr>
                                     </template>
@@ -2739,7 +2737,6 @@
                     { key: 'autoriza_actividades', label: 'Autorización: Actividades dentro y fuera de la IE', missing: !this.respuestas.autoriza_actividades },
                     { key: 'autoriza_atencion_medica', label: 'Autorización: Atención médica', missing: !this.respuestas.autoriza_atencion_medica },
                     { key: 'autoriza_regresa_solo', label: 'Autorización: Retiro de estudiante (¿Regresa solo?)', missing: !this.respuestas.autoriza_regresa_solo },
-                    { key: 'personasRecogen', label: 'Persona(s) autorizada(s) a recoger al estudiante (al menos una)', missing: this.respuestas.autoriza_regresa_solo === 'No' && this.personasRecogen.length === 0 },
                 ];
             },
 
