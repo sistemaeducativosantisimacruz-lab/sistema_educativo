@@ -253,6 +253,25 @@ class AnalyticsReportesPdfEndpointTest extends TestCase
         $response->assertSee('Matemática');
         $response->assertSee('Resuelve problemas de cantidad');
         $response->assertSee('Imprimir / Guardar como PDF');
+        $response->assertSee('Comparativa y evolución de logro por competencia');
+        $response->assertSee('+ Mejora');
+        $response->assertSee('Evolución');
+
+        // Al desmarcar incluir_comparativa (0) o no enviarlo, NO deben mostrarse ni el gráfico ni la columna Evolución
+        $responseSinComparativa = $this->actingAs($this->adminUser)->get(route('admin.analytics.reporte_estudiante_pdf', [
+            'estudiante_id' => $estudiante->id,
+            'grado_seccion_id' => $this->gradoSeccionA->id,
+            'bimestres' => [$this->bimestre1->id, $this->bimestre2->id],
+            'cursos' => [$this->curso->id],
+            'incluir_comparativa' => 0,
+        ]));
+
+        $responseSinComparativa->assertStatus(200);
+        $responseSinComparativa->assertSee('PEREZ GOMEZ, JUAN CARLOS');
+        $responseSinComparativa->assertSee('Resuelve problemas de cantidad');
+        $responseSinComparativa->assertDontSee('Comparativa y evolución de logro por competencia');
+        $responseSinComparativa->assertDontSee('+ Mejora');
+        $responseSinComparativa->assertDontSee('>Evolución</th>', false);
     }
 
     public function test_estudiante_no_matriculado_o_retirado_responde_404_en_reporte_pdf(): void

@@ -300,6 +300,7 @@
 
                     <!-- 3. Comparativa de Rendimiento y Evolución por Curso -->
                     <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                        <input type="hidden" name="incluir_comparativa" value="0">
                         <label class="flex items-start gap-2.5 cursor-pointer">
                             <input 
                                 type="checkbox" 

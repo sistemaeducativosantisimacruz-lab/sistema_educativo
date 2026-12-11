@@ -263,7 +263,7 @@ class AnalyticsController extends Controller
         $anoActivo = AnoLectivo::where('activo', true)->firstOrFail();
         $estudianteId = (int) $request->estudiante_id;
         $gradoSeccionId = (int) $request->grado_seccion_id;
-        $incluirComparativa = $request->boolean('incluir_comparativa', true);
+        $incluirComparativa = $request->boolean('incluir_comparativa', false);
 
         $nivelPermitido = auth()->user()?->nivelPermitidoDirectivo();
         if ($nivelPermitido) {
