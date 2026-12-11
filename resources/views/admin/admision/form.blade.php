@@ -1113,10 +1113,10 @@
                         <div class="text-xs text-black leading-relaxed">
                             <strong class="font-black text-black uppercase tracking-wide block mb-1">Compromiso Económico (R.M. 483-89) <span class="text-rose-600">*</span></strong>
                             <span x-show="nivel === 'primaria'">
-                                Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 40.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año 2026; caso contrario, ¿asumirá un adicional por su impuntualidad?
+                                Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 40.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año <span x-text="anoLectivo || {{ (int) ($entrevista->ano_lectivo_postula ?? $anoActual) }}">{{ (int) ($entrevista->ano_lectivo_postula ?? $anoActual) }}</span>; caso contrario, ¿asumirá un adicional por su impuntualidad?
                             </span>
                             <span x-show="nivel === 'secundaria'" x-cloak>
-                                Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 50.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año 2026; caso contrario, ¿asumirá un adicional por su impuntualidad?
+                                Según R.M. 483-89, los colegios de convenio o acción conjunta y/o parroquiales cobran una pensión módica a los padres de familia. ¿Asume usted el pago de <strong>S/ 50.00</strong> de manera puntual y mensual, respetando el cronograma de pago de patronato del año <span x-text="anoLectivo || {{ (int) ($entrevista->ano_lectivo_postula ?? $anoActual) }}">{{ (int) ($entrevista->ano_lectivo_postula ?? $anoActual) }}</span>; caso contrario, ¿asumirá un adicional por su impuntualidad?
                             </span>
                         </div>
                         <select x-model="respuestas.compromiso_pago" @change="triggerAutosave()"

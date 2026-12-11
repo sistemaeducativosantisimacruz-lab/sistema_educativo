@@ -1385,6 +1385,7 @@ class EntrevistasAdmisionTest extends TestCase
         $editResp = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevistaSecundaria));
         $editResp->assertStatus(200);
         $editResp->assertSee('S/ 50.00', false);
+        $editResp->assertSee('patronato del año <span x-text="anoLectivo || 2027">2027</span>', false);
         $editResp->assertSee('oblig_actividades_ie', false);
         $editResp->assertSee('autoriza_actividades', false);
         $editResp->assertSee("'M'", false);
