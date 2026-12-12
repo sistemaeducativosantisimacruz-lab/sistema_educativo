@@ -157,6 +157,7 @@
             <!-- Filtros -->
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
                 <form method="GET" action="{{ route('docente.admision.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
+                    <input type="hidden" name="filtrado" value="1">
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Año Postulación</label>
                         <select name="ano_postula" onchange="this.form.submit()" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 font-semibold">
@@ -201,7 +202,7 @@
                         <button type="submit" class="w-full py-2 bg-gray-900 text-white rounded-lg text-xs font-semibold hover:bg-gray-800 transition">
                             Filtrar
                         </button>
-                        <a href="{{ route('docente.admision.index', ['ano_postula' => $anoPostula]) }}" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-200 transition" title="Limpiar Filtros">
+                        <a href="{{ route('docente.admision.index', ['ano_postula' => 'todos', 'filtrado' => 1]) }}" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-200 transition" title="Limpiar Filtros">
                             ↺
                         </a>
                     </div>

@@ -379,9 +379,13 @@
                 </div>
             </div>
 
+            @php
+                $admisionIndexRoute = request()->routeIs('docente.*') ? 'docente.admision.index' : 'admin.admision.index';
+            @endphp
             <!-- Panel de Filtros -->
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
-                <form method="GET" action="{{ route('admin.admision.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                <form method="GET" action="{{ route($admisionIndexRoute) }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <input type="hidden" name="filtrado" value="1">
                     <!-- Año -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Año Postulación</label>
@@ -466,7 +470,7 @@
                         <button type="submit" class="w-full py-2 bg-gray-900 text-white rounded-lg text-xs font-semibold hover:bg-gray-800 transition">
                             Filtrar
                         </button>
-                        <a href="{{ route('admin.admision.index', ['ano_postula' => 'todos']) }}" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-200 transition" title="Restablecer Todos los Filtros">
+                        <a href="{{ route($admisionIndexRoute, ['ano_postula' => 'todos', 'filtrado' => 1]) }}" class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-200 transition" title="Restablecer Todos los Filtros">
                             ↺
                         </a>
                     </div>
@@ -728,7 +732,7 @@
                                         <p class="font-medium text-base text-gray-700">No se encontraron fichas de entrevista con los filtros seleccionados</p>
                                         <p class="text-xs text-gray-500 mt-1">Es posible que las fichas correspondan a otro año lectivo o estado.</p>
                                         <div class="mt-4 flex items-center justify-center gap-3">
-                                            <a href="{{ route('admin.admision.index', ['ano_postula' => 'todos']) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-900 text-white rounded-lg text-xs font-semibold hover:bg-gray-800 transition shadow-sm">
+                                            <a href="{{ route($admisionIndexRoute, ['ano_postula' => 'todos', 'filtrado' => 1]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-900 text-white rounded-lg text-xs font-semibold hover:bg-gray-800 transition shadow-sm">
                                                 Ver Todas las Fichas (Todos los Años)
                                             </a>
                                             <a href="{{ route('admin.admision.create', ['return_to' => request()->getRequestUri()]) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-300 text-gray-700 rounded-lg text-xs font-semibold hover:bg-gray-50 transition shadow-sm">

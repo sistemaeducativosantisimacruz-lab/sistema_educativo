@@ -102,9 +102,12 @@ class AdmisionController extends Controller
             session(['filtro_ano_postula' => (string) $anoPostula]);
         }
 
-        // Si el año seleccionado (por URL o sesión) tiene 0 entrevistas pero hay entrevistas registradas en otros años,
-        // auto-corregir para no presentar una vista vacía
-        if ($anoPostula !== null) {
+        $esFiltroExplicito = $request->boolean('filtrado')
+            || $request->hasAny(['search', 'nivel', 'grado_postula', 'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista']);
+
+        // Si el año inicial o en sesión (sin filtro explícito del formulario) tiene 0 entrevistas pero existen otros años con fichas,
+        // auto-corregir para no mostrar una pantalla vacía al entrar
+        if ($anoPostula !== null && !$esFiltroExplicito) {
             $totalEnEseAno = EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)->count();
             if ($totalEnEseAno === 0 && count($anosEnEntrevistas) > 0) {
                 $anoPostula = in_array($anoActual + 1, $anosEnEntrevistas)
@@ -222,7 +225,7 @@ class AdmisionController extends Controller
         if (!$request->ajax() && !$request->wantsJson()) {
             $listQuery = $request->only([
                 'ano_postula', 'search', 'nivel', 'grado_postula',
-                'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista',
+                'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista', 'filtrado',
             ]);
             if (!isset($listQuery['ano_postula'])) {
                 $listQuery['ano_postula'] = $anoPostula ? (string) $anoPostula : 'todos';

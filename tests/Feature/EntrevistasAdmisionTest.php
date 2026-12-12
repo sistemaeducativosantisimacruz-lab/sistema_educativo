@@ -2871,4 +2871,89 @@ class EntrevistasAdmisionTest extends TestCase
                 return count($lista) === 1 && ($lista[0]['dni'] ?? null) === '79888222';
             });
     }
+
+    public function test_filtro_explicito_por_ano_2026_no_revierte_a_2027_y_todos_los_filtros_funcionan(): void
+    {
+        $this->anoLectivo->update(['activo' => false]);
+        AnoLectivo::create(['anio' => 2026, 'activo' => true]);
+
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79111222',
+            'estudiante_nombres' => 'DIEGO',
+            'estudiante_apellido_paterno' => 'SOLO2027',
+            'estudiante_apellido_materno' => 'PEREZ',
+            'estudiante_sexo' => 'M',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+            'fecha_entrevista' => '2026-12-10',
+            'resultado_conformidad' => 'CONFORME',
+            'estado_entrevista' => 'completada',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        // 1. Al usar el filtro explícito con ano_postula=2026 (sin fichas en 2026), NO debe saltar a 2027
+        $filtro2026 = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'filtrado' => 1,
+            'ano_postula' => 2026,
+        ]));
+        $filtro2026->assertStatus(200)
+            ->assertViewHas('anoPostula', 2026)
+            ->assertViewHas('totalPostulantes', 0)
+            ->assertSee('Admisión e Ingresantes 2026', false)
+            ->assertDontSee('SOLO2027');
+
+        // 2. La vista del formulario de filtros incluye hidden filtrado=1 y respeta ruta de docente o admin
+        $docenteVista = $this->actingAs($this->docenteUser1)->get(route('docente.admision.index', [
+            'filtrado' => 1,
+            'ano_postula' => 2027,
+        ]));
+        $docenteVista->assertStatus(200)
+            ->assertSee('name="filtrado" value="1"', false)
+            ->assertSee('action="' . route('docente.admision.index') . '"', false);
+
+        // 3. Crear una ficha 2026 y comprobar combinación completa de filtros (año, nivel, grado, conformidad, estado, entrevistador, fecha, búsqueda)
+        EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2026,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79333444',
+            'estudiante_nombres' => 'ELENA',
+            'estudiante_apellido_paterno' => 'NUÑEZ',
+            'estudiante_apellido_materno' => 'ROJAS',
+            'estudiante_sexo' => 'F',
+            'docente_entrevistador_id' => $this->docenteUser2->id,
+            'fecha_entrevista' => '2026-12-11',
+            'resultado_conformidad' => null,
+            'estado_entrevista' => 'en_progreso',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        $combinado = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'filtrado' => 1,
+            'ano_postula' => 2026,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'resultado_conformidad' => 'PENDIENTE',
+            'estado' => 'en_progreso',
+            'docente_id' => $this->docenteUser2->id,
+            'fecha_entrevista' => '2026-12-11',
+            'search' => 'nuñez elena',
+        ]));
+        $combinado->assertStatus(200)
+            ->assertViewHas('anoPostula', 2026)
+            ->assertSee('79333444')
+            ->assertDontSee('79111222');
+
+        // 4. Filtro "todos" muestra ambos años
+        $todos = $this->actingAs($this->adminUser)->get(route('admin.admision.index', [
+            'filtrado' => 1,
+            'ano_postula' => 'todos',
+        ]));
+        $todos->assertStatus(200)
+            ->assertViewHas('anoPostula', null)
+            ->assertSee('79333444')
+            ->assertSee('79111222');
+    }
 }

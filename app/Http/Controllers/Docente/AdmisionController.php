@@ -50,8 +50,11 @@ class AdmisionController extends Controller
             session(['filtro_ano_postula_docente' => (string) $anoPostula]);
         }
 
-        // Auto-corrección si el año seleccionado (por URL o sesión) no tiene entrevistas para este docente
-        if ($anoPostula !== null) {
+        $esFiltroExplicito = $request->boolean('filtrado')
+            || $request->hasAny(['search', 'resultado_conformidad', 'estado', 'fecha_entrevista']);
+
+        // Auto-corrección si el año inicial o en sesión (sin filtro explícito) no tiene entrevistas para este docente
+        if ($anoPostula !== null && !$esFiltroExplicito) {
             $totalEnEseAno = EntrevistaAdmision::where('docente_entrevistador_id', $docenteId)
                 ->where('ano_lectivo_postula', $anoPostula)
                 ->count();
