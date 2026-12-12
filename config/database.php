@@ -100,6 +100,15 @@ return [
             'timezone' => env('DB_TIMEZONE', 'America/Lima'),
             'options' => extension_loaded('pdo_pgsql') ? [
                 PDO::ATTR_TIMEOUT => (int) env('DB_TIMEOUT', 15),
+                PDO::ATTR_EMULATE_PREPARES => filter_var(
+                    env(
+                        'DB_EMULATE_PREPARES',
+                        ((string) env('DB_PORT', '5432') === '6543')
+                            || str_contains((string) env('DB_HOST', ''), 'pooler.')
+                            || str_contains((string) env('DB_URL', ''), ':6543')
+                    ),
+                    FILTER_VALIDATE_BOOLEAN
+                ),
             ] : [],
         ],
 

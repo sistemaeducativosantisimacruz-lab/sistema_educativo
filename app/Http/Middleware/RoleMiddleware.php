@@ -14,6 +14,7 @@ class RoleMiddleware
             return redirect()->route('login');
         }
 
+        $request->user()->loadMissing('role');
         $userRole = $request->user()->role?->nombre;
 
         if (! in_array($userRole, $roles)) {

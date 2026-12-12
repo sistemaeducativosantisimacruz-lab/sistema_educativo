@@ -119,7 +119,9 @@ class User extends Authenticatable implements MustVerifyEmail
         if (!$this->isDirectivo()) {
             return null;
         }
-        return Directivo::where('user_id', $this->id)->where('activo', true)->first();
+        $this->loadMissing('directivo');
+        $directivo = $this->directivo;
+        return ($directivo && $directivo->activo) ? $directivo : null;
     }
 
     public function personalApoyoActivo(): ?PersonalApoyo
@@ -127,7 +129,9 @@ class User extends Authenticatable implements MustVerifyEmail
         if (!$this->isPersonalApoyo()) {
             return null;
         }
-        return PersonalApoyo::where('user_id', $this->id)->where('activo', true)->first();
+        $this->loadMissing('personalApoyo');
+        $personal = $this->personalApoyo;
+        return ($personal && $personal->activo) ? $personal : null;
     }
 
     public function cargoDirectivo(): ?string
