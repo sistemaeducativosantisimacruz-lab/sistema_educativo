@@ -82,8 +82,10 @@
 
             // Rutas AJAX
             userId: {{ (int) Auth::id() }},
+            anoActual: {{ (int) $anoActual }},
             defaultGradoPrimaria: {{ json_encode($gradosPrimaria->first()?->nombre ?? '1ro Primaria', JSON_UNESCAPED_UNICODE) }},
             defaultGradoSecundaria: {{ json_encode($gradosSecundaria->first()?->nombre ?? '1ro Secundaria', JSON_UNESCAPED_UNICODE) }},
+            hermanosInversos: {{ json_encode($hermanosInversos ?? [], JSON_UNESCAPED_UNICODE) }},
             storeUrl: {{ json_encode($routeStore, JSON_UNESCAPED_UNICODE) }},
             cerrarUrlTemplate: {{ json_encode($routeCerrar, JSON_UNESCAPED_UNICODE) }},
             editUrlTemplate: {{ json_encode($routeEdit ?? '', JSON_UNESCAPED_UNICODE) }},
@@ -200,12 +202,12 @@
                     <!-- SELECTOR DE NIVEL Y AÑO -->
                     <div class="flex flex-wrap items-center gap-3">
                         <div class="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-300">
-                            <button type="button" @click="cambiarNivel('primaria')"
+                            <button type="button" @click="usuarioSeleccionoGrado = true; cambiarNivel('primaria')"
                                     :class="nivel === 'primaria' ? 'bg-black text-white font-black shadow-sm' : 'text-gray-700 hover:text-black font-bold'"
                                     class="px-4 py-1.5 rounded-lg text-xs transition">
                                 Primaria
                             </button>
-                            <button type="button" @click="cambiarNivel('secundaria')"
+                            <button type="button" @click="usuarioSeleccionoGrado = true; cambiarNivel('secundaria')"
                                     :class="nivel === 'secundaria' ? 'bg-black text-white font-black shadow-sm' : 'text-gray-700 hover:text-black font-bold'"
                                     class="px-4 py-1.5 rounded-lg text-xs transition">
                                 Secundaria
@@ -213,7 +215,7 @@
                         </div>
 
                         <div>
-                            <select x-model="gradoPostula" @change="triggerAutosave()"
+                            <select x-model="gradoPostula" @change="usuarioSeleccionoGrado = true; triggerAutosave()"
                                     :class="{ 'campo-faltante': esCampoFaltante('gradoPostula') }"
                                     :data-faltante="esCampoFaltante('gradoPostula') ? '1' : null"
                                     class="text-xs font-black rounded-xl border-gray-400 text-black focus:border-black focus:ring-black py-1.5">
@@ -236,18 +238,18 @@
 
                         <div class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-gray-400 text-xs text-black">
                             <span class="font-black text-black">Año:</span>
-                            <input type="number" x-model.number="anoLectivo" @change="triggerAutosave()" class="w-16 text-xs p-0 border-0 font-black text-black focus:ring-0">
+                            <input type="number" x-model.number="anoLectivo" @change="usuarioSeleccionoAno = true; triggerAutosave()" class="w-16 text-xs p-0 border-0 font-black text-black focus:ring-0">
                         </div>
 
                         <!-- ACCESOS RÁPIDOS DE AÑO LECTIVO (ACTUAL / CONTINUIDAD) -->
                         <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-300">
-                            <button type="button" @click="anoLectivo = {{ (int) $anoActual }}; triggerAutosave()"
+                            <button type="button" @click="anoLectivo = {{ (int) $anoActual }}; usuarioSeleccionoAno = true; triggerAutosave()"
                                     :class="anoLectivo === {{ (int) $anoActual }} ? 'bg-black text-white font-black shadow-sm' : 'text-gray-700 hover:text-black font-bold'"
                                     class="px-2.5 py-1 rounded-lg text-xs transition"
                                     title="Para ingreso durante el año en curso">
                                 {{ $anoActual }} (Actual)
                             </button>
-                            <button type="button" @click="anoLectivo = {{ (int) ($anoActual + 1) }}; triggerAutosave()"
+                            <button type="button" @click="anoLectivo = {{ (int) ($anoActual + 1) }}; usuarioSeleccionoAno = true; triggerAutosave()"
                                     :class="anoLectivo === {{ (int) ($anoActual + 1) }} ? 'bg-black text-white font-black shadow-sm' : 'text-gray-700 hover:text-black font-bold'"
                                     class="px-2.5 py-1 rounded-lg text-xs transition"
                                     title="Para continuidad y paso de grado al próximo año escolar">
@@ -307,6 +309,32 @@
                         </div>
                     </div>
 
+                    <!-- VERIFICACIÓN DE GRADO Y CONTINUIDAD (NO BLOQUEANTE) -->
+                    <template x-if="verificacionGradoContinuidad">
+                        <div class="mt-3 p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-bold"
+                             :class="verificacionGradoContinuidad.coincide ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-amber-50 border-amber-400 text-amber-950'">
+                            <div class="flex items-center gap-2">
+                                <template x-if="verificacionGradoContinuidad.coincide">
+                                    <svg class="w-4 h-4 text-emerald-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                </template>
+                                <template x-if="!verificacionGradoContinuidad.coincide">
+                                    <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                    </svg>
+                                </template>
+                                <span x-text="verificacionGradoContinuidad.mensaje"></span>
+                            </div>
+                            <template x-if="!verificacionGradoContinuidad.coincide && verificacionGradoContinuidad.gradoSugerido">
+                                <button type="button" @click="aplicarGradoSugerido()"
+                                        class="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-black transition shrink-0 self-start sm:self-auto">
+                                    Cambiar a <span x-text="verificacionGradoContinuidad.gradoSugerido"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+
                     <!-- BANNER DE CONFIRMACIÓN DE ESTUDIANTE CARGADO -->
                     <template x-if="estudianteCargadoMensaje">
                         <div class="mt-3 p-3 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between text-xs text-emerald-950 font-bold">
@@ -337,7 +365,7 @@
                         <label class="block text-xs font-black text-black uppercase mb-1">
                             D.N.I. del Estudiante <span class="text-rose-600 font-black">*</span>
                         </label>
-                        <input type="text" x-model="estudianteDni" @input="triggerAutosave()" maxlength="8"
+                        <input type="text" x-model="estudianteDni" @input="alCambiarDniEstudiante(); triggerAutosave()" maxlength="8"
                                placeholder="Ej.: 71234567"
                                :class="{ 'campo-faltante': esCampoFaltante('estudianteDni') }"
                                :data-faltante="esCampoFaltante('estudianteDni') ? '1' : null"
@@ -453,6 +481,27 @@
                                 <span>Es el apoderado</span>
                             </label>
                         </div>
+                        <div class="grid grid-cols-1 gap-2 bg-white p-2.5 rounded-lg border border-gray-300">
+                            <div>
+                                <label class="block text-[11px] font-black text-black mb-0.5">Estado del Padre</label>
+                                <select x-model="respuestas.padre_estado" @change="alCambiarEstadoProgenitor('padre'); triggerAutosave()"
+                                        class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black font-bold text-black">
+                                    <option value="">-- Seleccionar --</option>
+                                    <option value="Presente">Presente</option>
+                                    <option value="Ausente">Ausente</option>
+                                </select>
+                            </div>
+                            <div x-show="respuestas.padre_estado === 'Ausente'" x-cloak>
+                                <label class="block text-[11px] font-black text-black mb-0.5">Razón de ausencia</label>
+                                <select x-model="respuestas.padre_razon_ausencia" @change="alCambiarRazonAusencia('padre'); triggerAutosave()"
+                                        class="w-full text-xs rounded-lg border-amber-400 bg-amber-50/40 focus:ring-black focus:border-black font-bold text-black">
+                                    <option value="">-- Seleccionar razón --</option>
+                                    <option value="Fallecido">Fallecido</option>
+                                    <option value="Separados">Separados</option>
+                                    <option value="Se desconoce el paradero">Se desconoce el paradero</option>
+                                </select>
+                            </div>
+                        </div>
                         <div>
                             <label class="block text-[11px] font-black text-black mb-0.5">DNI del Padre</label>
                             <input type="text" x-model="padreDni" @input="triggerAutosave()" maxlength="8" placeholder="8 dígitos"
@@ -519,6 +568,27 @@
                                            class="rounded border-gray-400 text-black focus:ring-black w-3.5 h-3.5">
                                     <span>Es la apoderada</span>
                                 </label>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2 bg-white p-2.5 rounded-lg border border-gray-300">
+                            <div>
+                                <label class="block text-[11px] font-black text-black mb-0.5">Estado de la Madre</label>
+                                <select x-model="respuestas.madre_estado" @change="alCambiarEstadoProgenitor('madre'); triggerAutosave()"
+                                        class="w-full text-xs rounded-lg border-gray-400 focus:ring-black focus:border-black font-bold text-black">
+                                    <option value="">-- Seleccionar --</option>
+                                    <option value="Presente">Presente</option>
+                                    <option value="Ausente">Ausente</option>
+                                </select>
+                            </div>
+                            <div x-show="respuestas.madre_estado === 'Ausente'" x-cloak>
+                                <label class="block text-[11px] font-black text-black mb-0.5">Razón de ausencia</label>
+                                <select x-model="respuestas.madre_razon_ausencia" @change="alCambiarRazonAusencia('madre'); triggerAutosave()"
+                                        class="w-full text-xs rounded-lg border-amber-400 bg-amber-50/40 focus:ring-black focus:border-black font-bold text-black">
+                                    <option value="">-- Seleccionar razón --</option>
+                                    <option value="Fallecido">Fallecido(a)</option>
+                                    <option value="Separados">Separados</option>
+                                    <option value="Se desconoce el paradero">Se desconoce el paradero</option>
+                                </select>
                             </div>
                         </div>
                         <div>
@@ -943,6 +1013,7 @@
                             <option value="Divorciados">Divorciados</option>
                             <option value="Madre soltera">Madre soltera</option>
                             <option value="Padre soltero">Padre soltero</option>
+                            <option value="Viudo(a)">Viudo(a)</option>
                         </select>
                     </div>
 
@@ -1733,6 +1804,10 @@
 
         const normalizarRespuestasIniciales = (raw) => {
             const out = Object.assign({
+                padre_estado: '',
+                padre_razon_ausencia: '',
+                madre_estado: '',
+                madre_razon_ausencia: '',
                 num_hermanos: '',
                 vive_con: '',
                 hermanos_en_ie: '',
@@ -1888,10 +1963,15 @@
             eucaristiaDiasSelected: [],
             eucaristiaDiaOtro: '',
 
-            // Búsqueda estudiante existente
+            // Búsqueda estudiante existente y verificación de grado
             searchEstudianteQuery: '',
             searchEstudianteResults: [],
             estudianteCargadoMensaje: '',
+            usuarioSeleccionoGrado: Boolean(config.entrevistaId),
+            usuarioSeleccionoAno: Boolean(config.entrevistaId),
+            estudianteOrigenInfo: null,
+            dniLookupTimer: null,
+            ultimoDniConsultado: '',
 
             // Búsqueda hermano
             searchHermanoQuery: '',
@@ -2214,6 +2294,17 @@
                 const restaurado = this.restaurarDesdeCacheLocal();
                 this.sincronizarEstadoDerivadoInicial();
 
+                if (Array.isArray(config.hermanosInversos) && config.hermanosInversos.length > 0 && this.hermanosDatos.length === 0 && this.respuestas.hermanos_en_ie !== 'No') {
+                    const vinculados = this.vincularHermanosRelacionados(config.hermanosInversos);
+                    if (vinculados > 0) {
+                        this.triggerAutosave();
+                    }
+                }
+
+                if ((this.estudianteDni || '').replace(/\D/g, '').length === 8) {
+                    this.consultarContextoPorDni(this.estudianteDni, false);
+                }
+
                 window.addEventListener('online', () => {
                     this.isOffline = false;
                     if (!this.isClosing && (this.hasUnsyncedLocalDraft || this.pendingAutosave)) {
@@ -2501,28 +2592,200 @@
                 }
             },
 
+            normalizarClaveGradoLocal(grado, nivel = '') {
+                const g = String(grado || '').toLowerCase();
+                const match = g.match(/([1-6])/);
+                if (!match) return g.trim();
+                const niv = (g.includes('sec') || String(nivel || '').toLowerCase() === 'secundaria') ? 'secundaria' : 'primaria';
+                return `${match[1]}|${niv}`;
+            },
+
+            get verificacionGradoContinuidad() {
+                const info = this.estudianteOrigenInfo;
+                if (!info || !info.gradoActual) {
+                    return null;
+                }
+
+                const anoBase = Number(config.anoActual || {{ (int) $anoActual }});
+                const esContinuidad = Number(this.anoLectivo) > anoBase;
+
+                let gradoEsperado = info.gradoActual;
+                let nivelEsperado = info.nivelActual || this.nivel;
+
+                if (esContinuidad) {
+                    gradoEsperado = info.gradoSiguiente || info.gradoActual;
+                    nivelEsperado = info.nivelSiguiente || nivelEsperado;
+                } else if (info.ultimoAno && Number(info.ultimoAno) < Number(this.anoLectivo)) {
+                    gradoEsperado = info.gradoSiguiente || info.gradoActual;
+                    nivelEsperado = info.nivelSiguiente || nivelEsperado;
+                }
+
+                const claveActual = this.normalizarClaveGradoLocal(this.gradoPostula, this.nivel);
+                const claveEsperada = this.normalizarClaveGradoLocal(gradoEsperado, nivelEsperado);
+                const modoTexto = esContinuidad ? `Continuidad (${this.anoLectivo})` : `Año actual (${this.anoLectivo})`;
+
+                if (claveActual === claveEsperada) {
+                    return {
+                        coincide: true,
+                        gradoSugerido: gradoEsperado,
+                        nivelSugerido: nivelEsperado,
+                        mensaje: `Grado verificado (${modoTexto}): cursa ${info.gradoActualLabel || info.gradoActual} y corresponde pasar a ${gradoEsperado}.`
+                    };
+                }
+
+                return {
+                    coincide: false,
+                    gradoSugerido: gradoEsperado,
+                    nivelSugerido: nivelEsperado,
+                    mensaje: `Verificación (no bloqueante): el estudiante registra ${info.gradoActualLabel || info.gradoActual}; según ${modoTexto} corresponde ${gradoEsperado}, pero arriba está seleccionado ${this.gradoPostula}.`
+                };
+            },
+
+            aplicarGradoSugerido() {
+                const v = this.verificacionGradoContinuidad;
+                if (!v || !v.gradoSugerido) return;
+                if (v.nivelSugerido && v.nivelSugerido !== this.nivel) {
+                    this.nivel = v.nivelSugerido;
+                }
+                this.gradoPostula = v.gradoSugerido;
+                this.usuarioSeleccionoGrado = true;
+                this.triggerAutosave();
+            },
+
+            alCambiarEstadoProgenitor(tipo) {
+                if (tipo === 'padre' && this.respuestas.padre_estado !== 'Ausente') {
+                    this.respuestas.padre_razon_ausencia = '';
+                }
+                if (tipo === 'madre' && this.respuestas.madre_estado !== 'Ausente') {
+                    this.respuestas.madre_razon_ausencia = '';
+                }
+            },
+
+            alCambiarRazonAusencia(tipo) {
+                const razon = tipo === 'padre'
+                    ? this.respuestas.padre_razon_ausencia
+                    : this.respuestas.madre_razon_ausencia;
+                if (razon === 'Fallecido') {
+                    this.respuestas.estado_conyugal = 'Viudo(a)';
+                }
+            },
+
+            vincularHermanosRelacionados(lista) {
+                if (!Array.isArray(lista) || lista.length === 0) return 0;
+                const dniActual = (this.estudianteDni || '').replace(/\D/g, '');
+                let agregados = 0;
+
+                lista.forEach(h => {
+                    const hDni = (h.dni || '').replace(/\D/g, '');
+                    const hNombre = String(h.nombre || '').trim().toUpperCase();
+                    if (!hNombre) return;
+                    if (dniActual && hDni && hDni === dniActual) return;
+
+                    const yaExiste = this.hermanosDatos.some(x => {
+                        const xDni = (x.dni || '').replace(/\D/g, '');
+                        const xNom = String(x.nombre || '').trim().toUpperCase();
+                        return (hDni && xDni && xDni === hDni) || (xNom && xNom === hNombre);
+                    });
+
+                    if (!yaExiste) {
+                        this.hermanosDatos.push({
+                            id: h.id || null,
+                            dni: h.dni || '',
+                            nombre: hNombre,
+                            grado: h.grado || ''
+                        });
+                        agregados++;
+                    }
+                });
+
+                if (agregados > 0) {
+                    this.respuestas.hermanos_en_ie = 'Sí';
+                }
+                return agregados;
+            },
+
+            alCambiarDniEstudiante() {
+                clearTimeout(this.dniLookupTimer);
+                const dni = (this.estudianteDni || '').replace(/\D/g, '');
+                if (dni.length !== 8 || dni === this.ultimoDniConsultado) return;
+                this.dniLookupTimer = setTimeout(() => {
+                    this.consultarContextoPorDni(dni, true);
+                }, 350);
+            },
+
+            async consultarContextoPorDni(dni, autoguardarSiVincula = true) {
+                const limpio = String(dni || '').replace(/\D/g, '');
+                if (limpio.length !== 8) return;
+                this.ultimoDniConsultado = limpio;
+                try {
+                    const url = `${config.buscarEstudiantesUrl}?dni_ficha=${encodeURIComponent(limpio)}&excluir_id=${encodeURIComponent(this.entrevistaId || '')}`;
+                    const res = await fetch(url);
+                    if (!res.ok) return;
+                    const data = await res.json();
+
+                    if (data && data.estudiante) {
+                        const est = data.estudiante;
+                        this.estudianteOrigenInfo = {
+                            nombre: est.nombre_completo,
+                            dni: est.dni,
+                            gradoActual: est.grado_actual_nombre || null,
+                            gradoActualLabel: est.grado_actual || null,
+                            nivelActual: est.nivel_actual || null,
+                            gradoSiguiente: est.grado_siguiente || null,
+                            nivelSiguiente: est.nivel_siguiente || null,
+                            ultimoAno: est.ultimo_ano || null,
+                            anoSiguiente: est.ano_siguiente || null,
+                            esContinuidad: Boolean(est.es_continuidad)
+                        };
+                    }
+
+                    const vinculados = this.vincularHermanosRelacionados(data?.hermanos_relacionados || []);
+                    if (vinculados > 0 && autoguardarSiVincula) {
+                        this.triggerAutosave();
+                    }
+                } catch (e) {
+                    console.warn('No se pudo consultar contexto por DNI:', e);
+                }
+            },
+
             cargarDatosEstudianteExistente(est) {
                 this.estudianteDni = est.dni || '';
+                this.ultimoDniConsultado = (est.dni || '').replace(/\D/g, '');
                 this.estudianteNombres = est.nombres || '';
                 this.estudianteApellidoPaterno = est.apellido_paterno || '';
                 this.estudianteApellidoMaterno = est.apellido_materno || '';
                 this.estudianteFechaNacimiento = est.fecha_nacimiento || '';
                 this.colegioProcedencia = est.colegio_procedencia || 'I.E.P. Santísima Cruz';
-                
+
+                this.estudianteOrigenInfo = {
+                    nombre: est.nombre_completo,
+                    dni: est.dni,
+                    gradoActual: est.grado_actual_nombre || null,
+                    gradoActualLabel: est.grado_actual || null,
+                    nivelActual: est.nivel_actual || null,
+                    gradoSiguiente: est.grado_siguiente || null,
+                    nivelSiguiente: est.nivel_siguiente || null,
+                    ultimoAno: est.ultimo_ano || null,
+                    anoSiguiente: est.ano_siguiente || null,
+                    esContinuidad: Boolean(est.es_continuidad)
+                };
+
                 if (est.sexo) {
                     this.setSexo(est.sexo, false);
                 }
 
-                if (est.grado_siguiente) {
+                if (!this.usuarioSeleccionoGrado && est.grado_siguiente) {
                     this.gradoPostula = est.grado_siguiente;
                     if (est.nivel_siguiente) this.nivel = est.nivel_siguiente;
                 }
 
-                // ACTUALIZAR AUTOMÁTICAMENTE EL AÑO LECTIVO (CONTINUIDAD / PASO DE GRADO)
-                if (est.ano_siguiente) {
-                    this.anoLectivo = parseInt(est.ano_siguiente, 10);
-                } else if (est.es_continuidad || (est.grado_siguiente && est.grado_actual)) {
-                    this.anoLectivo = Number(config.anoActual || {{ (int) $anoActual }}) + 1;
+                // Actualizar año lectivo solo si el entrevistador no lo eligió manualmente antes
+                if (!this.usuarioSeleccionoAno) {
+                    if (est.ano_siguiente) {
+                        this.anoLectivo = parseInt(est.ano_siguiente, 10);
+                    } else if (est.es_continuidad || (est.grado_siguiente && est.grado_actual)) {
+                        this.anoLectivo = Number(config.anoActual || {{ (int) $anoActual }}) + 1;
+                    }
                 }
 
                 if (est.padre) {
@@ -2551,7 +2814,12 @@
                     this.sincronizarDatosApoderado();
                 }
 
-                this.estudianteCargadoMensaje = `Estudiante cargado: ${est.nombre_completo} · Continuidad a ${this.gradoPostula} (${this.anoLectivo}). Datos familiares vinculados.`;
+                const hermanosVinculados = this.vincularHermanosRelacionados(est.hermanos_relacionados || []);
+                const msgHermanos = hermanosVinculados > 0
+                    ? ` Se jalaron ${hermanosVinculados} hermano(s) registrado(s) previamente en entrevista.`
+                    : '';
+
+                this.estudianteCargadoMensaje = `Estudiante cargado: ${est.nombre_completo} · Grado actual: ${est.grado_actual || 'Sin matrícula'} (${this.anoLectivo}). Datos familiares vinculados.${msgHermanos}`;
                 this.searchEstudianteResults = [];
                 this.searchEstudianteQuery = '';
                 this.triggerAutosave();
@@ -2683,7 +2951,9 @@
             },
 
             esParejaSeparada() {
-                return ['Separados', 'Divorciados', 'Madre soltera', 'Padre soltero'].includes(this.respuestas.estado_conyugal);
+                return ['Separados', 'Divorciados', 'Madre soltera', 'Padre soltero', 'Viudo(a)'].includes(this.respuestas.estado_conyugal)
+                    || this.respuestas.padre_estado === 'Ausente'
+                    || this.respuestas.madre_estado === 'Ausente';
             },
 
             obtenerReglasObligatorias() {

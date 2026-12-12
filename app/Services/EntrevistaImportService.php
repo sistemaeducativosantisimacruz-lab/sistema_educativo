@@ -1121,7 +1121,8 @@ class EntrevistaImportService
                 'nombre_completo' => trim("{$estudiante->apellido_paterno} {$estudiante->apellido_materno}, {$estudiante->nombres}"),
                 'sexo' => $estudiante->sexo,
                 'fecha_nacimiento' => $estudiante->fecha_nacimiento?->format('Y-m-d'),
-                'nivel_actual' => $estudiante->nivel,
+                'nivel_actual' => $ultimoGrado?->nivel ?? $estudiante->nivel,
+                'grado_actual_nombre' => $ultimoGrado?->nombre,
                 'grado_actual' => $ultimoGrado ? "{$ultimoGrado->nombre} {$ultimaMatricula->gradoSeccion->seccion?->nombre}" : null,
                 'grado_siguiente' => $siguienteGrado?->nombre ?? ($ultimoGrado?->nombre ?? '1° Primaria'),
                 'nivel_siguiente' => $siguienteGrado?->nivel ?? ($estudiante->nivel ?? 'primaria'),
@@ -1129,6 +1130,7 @@ class EntrevistaImportService
                 'es_continuidad' => $esContinuidad,
                 'ultimo_ano' => $anioMatricula,
                 'colegio_procedencia' => 'I.E.P. Santísima Cruz',
+                'hermanos_relacionados' => $this->buscarHermanosInversos($estudiante->dni, $estudiante->id),
                 'padre' => $padre ? [
                     'dni' => $padre->dni,
                     'nombres' => $padre->nombre_completo,
@@ -1156,6 +1158,113 @@ class EntrevistaImportService
                 ] : null,
             ];
         })->toArray();
+    }
+
+    /**
+     * Busca entrevistas previas donde el estudiante fue registrado como hermano(a) en Pregunta 20,
+     * para jalar automáticamente al hermano entrevistado al iniciar o abrir su propia ficha.
+     */
+    public function buscarHermanosInversos(?string $dniEstudiante, ?int $estudianteId = null, ?int $excluirEntrevistaId = null): array
+    {
+        $dniLimpiado = preg_replace('/\D/', '', (string) ($dniEstudiante ?? ''));
+        if ($dniLimpiado === '' && !$estudianteId) {
+            return [];
+        }
+
+        $entrevistas = EntrevistaAdmision::with([
+                'estudiante.matriculas' => fn ($q) => $q->orderByDesc('id')->with('gradoSeccion.grado', 'gradoSeccion.seccion'),
+            ])
+            ->whereNotNull('hermanos_datos')
+            ->when($excluirEntrevistaId, fn ($q) => $q->where('id', '!=', $excluirEntrevistaId))
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $resultado = [];
+        $vistos = [];
+
+        foreach ($entrevistas as $ent) {
+            if (!is_array($ent->hermanos_datos) || empty($ent->hermanos_datos)) {
+                continue;
+            }
+
+            $dniEnt = preg_replace('/\D/', '', (string) ($ent->estudiante_dni ?? ''));
+            if ($dniLimpiado !== '' && $dniEnt === $dniLimpiado) {
+                continue;
+            }
+            if ($estudianteId && $ent->estudiante_id && (int) $ent->estudiante_id === $estudianteId) {
+                continue;
+            }
+
+            $coincideHermano = false;
+            foreach ($ent->hermanos_datos as $h) {
+                $hDni = preg_replace('/\D/', '', (string) ($h['dni'] ?? ''));
+                $hId = !empty($h['id']) ? (int) $h['id'] : null;
+                if (($dniLimpiado !== '' && $hDni === $dniLimpiado) || ($estudianteId && $hId === $estudianteId)) {
+                    $coincideHermano = true;
+                    break;
+                }
+            }
+
+            if (!$coincideHermano) {
+                continue;
+            }
+
+            $nombre = mb_strtoupper(trim(
+                trim(($ent->estudiante_apellido_paterno ?? '') . ' ' . ($ent->estudiante_apellido_materno ?? ''))
+                . ', '
+                . ($ent->estudiante_nombres ?? '')
+            ), 'UTF-8');
+            $nombre = trim($nombre, ', ');
+            if ($nombre === '') {
+                continue;
+            }
+
+            $claveUnica = ($dniEnt !== '' && !str_starts_with((string) $ent->estudiante_dni, 'BORRADOR'))
+                ? 'dni:' . $dniEnt
+                : 'nom:' . $nombre;
+
+            if (isset($vistos[$claveUnica])) {
+                continue;
+            }
+            $vistos[$claveUnica] = true;
+
+            $matriculaEst = $ent->estudiante?->matriculas?->first();
+            $gradoTexto = $matriculaEst?->gradoSeccion?->grado
+                ? trim($matriculaEst->gradoSeccion->grado->nombre . ' ' . ($matriculaEst->gradoSeccion->seccion?->nombre ?? ''))
+                : ($ent->grado_postula ? "Postula: {$ent->grado_postula} ({$ent->ano_lectivo_postula})" : '');
+
+            $resultado[] = [
+                'id' => $ent->estudiante_id,
+                'dni' => str_starts_with((string) ($ent->estudiante_dni ?? ''), 'BORRADOR') ? '' : ($ent->estudiante_dni ?? ''),
+                'nombre' => $nombre,
+                'grado' => $gradoTexto,
+                'entrevista_id' => $ent->id,
+            ];
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Devuelve información del estudiante y hermanos vinculados por DNI exacto para verificación y autocompletado.
+     */
+    public function obtenerContextoFichaPorDni(string $dni, ?int $excluirEntrevistaId = null): array
+    {
+        $dniLimpiado = preg_replace('/\D/', '', $dni);
+        if (strlen($dniLimpiado) < 8) {
+            return ['estudiante' => null, 'hermanos_relacionados' => []];
+        }
+
+        $coincidencia = collect($this->buscarEstudiantes($dniLimpiado))
+            ->first(fn ($e) => preg_replace('/\D/', '', (string) ($e['dni'] ?? '')) === $dniLimpiado);
+
+        $hermanos = $coincidencia['hermanos_relacionados']
+            ?? $this->buscarHermanosInversos($dniLimpiado, $coincidencia['id'] ?? null, $excluirEntrevistaId);
+
+        return [
+            'estudiante' => $coincidencia,
+            'hermanos_relacionados' => $hermanos,
+        ];
     }
 
     /**
@@ -1231,6 +1340,10 @@ class EntrevistaImportService
 
         // Armar array de respuestas del cuestionario sin forzar valores por defecto
         $cuestionario = [
+            'padre_estado' => $datos['padre_estado'] ?? '',
+            'padre_razon_ausencia' => ($datos['padre_estado'] ?? '') === 'Ausente' ? ($datos['padre_razon_ausencia'] ?? '') : '',
+            'madre_estado' => $datos['madre_estado'] ?? '',
+            'madre_razon_ausencia' => ($datos['madre_estado'] ?? '') === 'Ausente' ? ($datos['madre_razon_ausencia'] ?? '') : '',
             'num_hermanos' => isset($datos['num_hermanos']) && $datos['num_hermanos'] !== '' ? (int) $datos['num_hermanos'] : '',
             'vive_con' => $viveCon,
             'hermanos_en_ie' => $datos['hermanos_en_ie'] ?? ($tieneHermanosIE ? 'Sí' : ''),

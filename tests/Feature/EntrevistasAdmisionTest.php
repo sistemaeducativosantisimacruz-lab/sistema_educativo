@@ -2759,4 +2759,116 @@ class EntrevistasAdmisionTest extends TestCase
         $saveResp->assertStatus(200)->assertJson(['success' => true]);
         $this->assertEquals($this->docenteUser1->id, $entrevistaDocente->fresh()->docente_entrevistador_id);
     }
+
+    public function test_estado_progenitores_verificacion_grado_no_bloqueante_y_hermanos_bidireccionales(): void
+    {
+        // 1. Verificar que el formulario renderiza Estado (Presente/Ausente), Razón de ausencia, Viudo(a) y verificación de grado
+        $formResp = $this->actingAs($this->adminUser)->get(route('admin.admision.create'));
+        $formResp->assertStatus(200)
+            ->assertSee('Estado del Padre', false)
+            ->assertSee('Estado de la Madre', false)
+            ->assertSee('Se desconoce el paradero', false)
+            ->assertSee('value="Viudo(a)"', false)
+            ->assertSee('alCambiarRazonAusencia(', false)
+            ->assertSee('verificacionGradoContinuidad', false);
+
+        \App\Models\Grado::firstOrCreate(
+            ['nombre' => '2° Primaria', 'nivel' => 'primaria'],
+            ['orden' => 2]
+        );
+
+        // 2. Estudiante B ya existe en el sistema (1° Primaria en año activo)
+        $hermanoExistente = Estudiante::create([
+            'dni' => '79888111',
+            'nombres' => 'MATEO',
+            'apellido_paterno' => 'VALDEZ',
+            'apellido_materno' => 'CRUZ',
+            'fecha_nacimiento' => '2018-04-10',
+            'sexo' => 'M',
+            'nivel' => 'primaria',
+            'estado' => 'matriculado',
+        ]);
+        $seccion1 = GradoSeccion::first();
+        Matricula::create([
+            'estudiante_id' => $hermanoExistente->id,
+            'grado_seccion_id' => $seccion1->id,
+            'ano_lectivo_id' => $this->anoLectivo->id,
+            'estado' => 'matriculado',
+        ]);
+
+        // 3. Se entrevista a Estudiante A (nuevo ingresante) registrando estado Ausente/Fallecido -> Viudo(a) y asignando a Estudiante B como hermano
+        $guardarA = $this->actingAs($this->docenteUser1)->postJson(route('docente.admision.guardar-en-linea'), [
+            'entrevista_id' => null,
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '1° Primaria',
+            'estudiante_dni' => '79888222',
+            'estudiante_nombres' => 'LUCIA',
+            'estudiante_apellido_paterno' => 'VALDEZ',
+            'estudiante_apellido_materno' => 'CRUZ',
+            'estudiante_sexo' => 'F',
+            'madre_nombres' => 'ROSA CRUZ',
+            'apoderado_nombres' => 'ROSA CRUZ',
+            'apoderado_parentesco' => 'MADRE',
+            'padre_estado' => 'Ausente',
+            'padre_razon_ausencia' => 'Fallecido',
+            'madre_estado' => 'Presente',
+            'estado_conyugal' => 'Viudo(a)',
+            'hermanos_en_ie' => 'Sí',
+            'hermanos_datos' => [
+                [
+                    'id' => $hermanoExistente->id,
+                    'dni' => $hermanoExistente->dni,
+                    'nombre' => 'VALDEZ CRUZ, MATEO',
+                    'grado' => '1° Primaria A',
+                ],
+            ],
+            'estado_entrevista' => 'en_progreso',
+        ]);
+        $guardarA->assertStatus(200)->assertJson(['success' => true]);
+
+        $entrevistaA = EntrevistaAdmision::findOrFail($guardarA->json('entrevista_id'));
+        $this->assertEquals('Ausente', $entrevistaA->respuestas_cuestionario['padre_estado'] ?? null);
+        $this->assertEquals('Fallecido', $entrevistaA->respuestas_cuestionario['padre_razon_ausencia'] ?? null);
+        $this->assertEquals('Presente', $entrevistaA->respuestas_cuestionario['madre_estado'] ?? null);
+        $this->assertEquals('Viudo(a)', $entrevistaA->respuestas_cuestionario['estado_conyugal'] ?? null);
+
+        // 4. Al buscar a Estudiante B para entrevistarlo (buscador o DNI exacto), devuelve grado_actual_nombre, grado_siguiente y jala a Estudiante A
+        $searchB = $this->actingAs($this->docenteUser1)->getJson(route('docente.admision.buscar-estudiantes', ['q' => '79888111']));
+        $searchB->assertStatus(200);
+        $dataB = $searchB->json();
+        $this->assertNotEmpty($dataB);
+        $this->assertEquals('1° Primaria', $dataB[0]['grado_actual_nombre']);
+        $this->assertEquals('2° Primaria', $dataB[0]['grado_siguiente']);
+        $this->assertNotEmpty($dataB[0]['hermanos_relacionados']);
+        $this->assertEquals('79888222', $dataB[0]['hermanos_relacionados'][0]['dni']);
+        $this->assertStringContainsString('LUCIA', $dataB[0]['hermanos_relacionados'][0]['nombre']);
+
+        $ctxB = $this->actingAs($this->adminUser)->getJson(route('admin.admision.buscar-estudiantes', ['dni_ficha' => '79888111']));
+        $ctxB->assertStatus(200)
+            ->assertJsonPath('estudiante.grado_siguiente', '2° Primaria')
+            ->assertJsonPath('hermanos_relacionados.0.dni', '79888222');
+
+        // 5. Si Estudiante B ya tiene una ficha abierta sin hermanos cargados, editarla precarga automáticamente a Estudiante A en hermanosInversos
+        $entrevistaB = EntrevistaAdmision::create([
+            'ano_lectivo_postula' => 2027,
+            'nivel' => 'primaria',
+            'grado_postula' => '2° Primaria',
+            'estudiante_id' => $hermanoExistente->id,
+            'estudiante_dni' => $hermanoExistente->dni,
+            'estudiante_nombres' => $hermanoExistente->nombres,
+            'estudiante_apellido_paterno' => $hermanoExistente->apellido_paterno,
+            'estudiante_apellido_materno' => $hermanoExistente->apellido_materno,
+            'estudiante_sexo' => 'M',
+            'docente_entrevistador_id' => $this->docenteUser1->id,
+            'estado_entrevista' => 'en_progreso',
+            'estado' => 'nuevo_ingresante',
+        ]);
+
+        $editB = $this->actingAs($this->adminUser)->get(route('admin.admision.edit', $entrevistaB));
+        $editB->assertStatus(200)
+            ->assertViewHas('hermanosInversos', function ($lista) {
+                return count($lista) === 1 && ($lista[0]['dni'] ?? null) === '79888222';
+            });
+    }
 }

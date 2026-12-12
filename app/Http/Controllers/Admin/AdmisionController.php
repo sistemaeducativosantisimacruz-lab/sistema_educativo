@@ -706,6 +706,11 @@ class AdmisionController extends Controller
      */
     public function buscarEstudiantes(Request $request, EntrevistaImportService $service)
     {
+        if ($request->filled('dni_ficha')) {
+            $excluirId = $request->filled('excluir_id') ? (int) $request->get('excluir_id') : null;
+            return response()->json($service->obtenerContextoFichaPorDni((string) $request->get('dni_ficha'), $excluirId));
+        }
+
         $resultados = $service->buscarEstudiantes($request->get('q', ''));
         return response()->json($resultados);
     }
@@ -751,7 +756,7 @@ class AdmisionController extends Controller
     /**
      * Muestra el formulario para editar o continuar una entrevista en línea.
      */
-    public function edit(Request $request, EntrevistaAdmision $entrevista)
+    public function edit(Request $request, EntrevistaAdmision $entrevista, EntrevistaImportService $service)
     {
         if (!auth()->user()->isAdmin() && $entrevista->docente_entrevistador_id !== auth()->id()) {
             abort(403, 'No tiene autorización para editar esta ficha de entrevista.');
@@ -764,6 +769,13 @@ class AdmisionController extends Controller
         $gradosSecundaria = \App\Models\Grado::where('nivel', 'secundaria')->orderBy('orden')->get();
         $docentes = User::whereHas('role', fn ($q) => $q->where('nombre', 'docente'))->orderBy('name')->get();
 
+        // Precargar hermano(s) registrados en entrevistas previas si la ficha aún no los tiene cargados
+        $hermanosInversos = [];
+        $estDni = (string) ($entrevista->estudiante_dni ?? '');
+        if ($estDni !== '' && !str_starts_with($estDni, 'BORRADOR')) {
+            $hermanosInversos = $service->buscarHermanosInversos($estDni, $entrevista->estudiante_id, $entrevista->id);
+        }
+
         $routeStore = route('admin.admision.guardar-en-linea');
         $routeCerrar = route('admin.admision.cerrar', ['entrevista' => $entrevista->id]);
         $routeEdit = route('admin.admision.edit', ['entrevista' => '__ID__']);
@@ -774,7 +786,7 @@ class AdmisionController extends Controller
 
         return view('admin.admision.form', compact(
             'entrevista', 'anoActual', 'nivel', 'gradosPrimaria', 'gradosSecundaria',
-            'docentes', 'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBackBase', 'routeBuscarEstudiantes', 'esAdmin'
+            'docentes', 'hermanosInversos', 'routeStore', 'routeCerrar', 'routeEdit', 'routeBack', 'routeBackBase', 'routeBuscarEstudiantes', 'esAdmin'
         ));
     }
 
