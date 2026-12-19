@@ -233,16 +233,25 @@ class AdmisionController extends Controller
             $query->whereIn('id', !empty($matchingIds) ? $matchingIds : [-1]);
         }
 
-        // Métricas / KPIs calculadas sobre el año seleccionado (o global si se filtran todos)
+        // Métricas / KPIs calculadas en una sola consulta agregada sobre el año seleccionado
         $baseMetrics = EntrevistaAdmision::query();
         if ($anoPostula) {
             $baseMetrics->where('ano_lectivo_postula', $anoPostula);
         }
-        $totalPostulantes = (clone $baseMetrics)->count();
-        $totalConformes = (clone $baseMetrics)->where('resultado_conformidad', 'CONFORME')->count();
-        $totalNoConformes = (clone $baseMetrics)->where('resultado_conformidad', 'NO CONFORME')->count();
-        $totalPendientes = (clone $baseMetrics)->where('estado', 'nuevo_ingresante')->count();
-        $totalMatriculados = (clone $baseMetrics)->where('estado', 'matriculado')->count();
+        $metricsRow = $baseMetrics->selectRaw("
+            COUNT(*) as total_postulantes,
+            SUM(CASE WHEN resultado_conformidad = 'CONFORME' THEN 1 ELSE 0 END) as total_conformes,
+            SUM(CASE WHEN resultado_conformidad = 'NO CONFORME' THEN 1 ELSE 0 END) as total_no_conformes,
+            SUM(CASE WHEN estado = 'nuevo_ingresante' THEN 1 ELSE 0 END) as total_pendientes,
+            SUM(CASE WHEN estado = 'matriculado' THEN 1 ELSE 0 END) as total_matriculados,
+            SUM(CASE WHEN estado = 'nuevo_ingresante' AND estado_entrevista = 'completada' AND resultado_conformidad = 'CONFORME' THEN 1 ELSE 0 END) as total_elegibles_estado
+        ")->first();
+        $totalPostulantes = (int) ($metricsRow->total_postulantes ?? 0);
+        $totalConformes = (int) ($metricsRow->total_conformes ?? 0);
+        $totalNoConformes = (int) ($metricsRow->total_no_conformes ?? 0);
+        $totalPendientes = (int) ($metricsRow->total_pendientes ?? 0);
+        $totalMatriculados = (int) ($metricsRow->total_matriculados ?? 0);
+        $totalConformesCompletadas = (int) ($metricsRow->total_elegibles_estado ?? 0);
 
         // Postulantes paginados (reajustar a última página si quedó vacía tras eliminación)
         $entrevistas = (clone $query)->orderByDesc('id')->paginate(15)->withQueryString();
@@ -270,11 +279,13 @@ class AdmisionController extends Controller
             $entItem->setAttribute('continuidad_sugerida', $continuidadPageMap[$entItem->id] ?? null);
         }
 
-        // Contar postulantes CONFORME y Completada listos para matrícula de continuidad masiva
+        // Contar postulantes CONFORME y Completada listos para matrícula de continuidad masiva (solo columnas mínimas)
         $totalContinuidadElegible = 0;
         $totalContinuidadSinEstructura = 0;
         if ($anoPostula) {
-            $candidatasContinuidad = $service->entrevistasElegiblesContinuidad((int) $anoPostula);
+            $candidatasContinuidad = $service->entrevistasElegiblesContinuidad((int) $anoPostula, [
+                'id', 'estudiante_id', 'estudiante_dni', 'ano_lectivo_postula', 'grado_postula', 'nivel',
+            ]);
             $mapaElegibles = $service->resolverContinuidadEntrevistas($candidatasContinuidad);
             foreach ($mapaElegibles as $info) {
                 if (!empty($info['grado_seccion_id'])) {
@@ -284,6 +295,7 @@ class AdmisionController extends Controller
                 }
             }
         }
+        $totalNuevosConformesSinContinuidad = max(0, $totalConformesCompletadas - ($totalContinuidadElegible + $totalContinuidadSinEstructura));
 
         // Opciones para filtros y modal de asignación
         $anosLectivos = AnoLectivo::orderByDesc('anio')->get();
@@ -304,7 +316,8 @@ class AdmisionController extends Controller
                 fn ($a, $b) => $a->seccion->nombre <=> $b->seccion->nombre,
             ]);
 
-        $docentes = User::whereHas('role', fn ($q) => $q->whereIn('nombre', ['docente', 'directivo']))
+        $docentes = User::select(['id', 'name'])
+            ->whereHas('role', fn ($q) => $q->whereIn('nombre', ['docente', 'directivo']))
             ->orderBy('name')
             ->get();
 
@@ -314,14 +327,12 @@ class AdmisionController extends Controller
         }
         $entrevistadoresIds = $entrevistadoresIdsQuery->distinct()->pluck('docente_entrevistador_id')->toArray();
 
-        $entrevistadoresConEntrevistas = User::whereIn('id', $entrevistadoresIds)
-            ->orderBy('name')
-            ->get();
+        $entrevistadoresConEntrevistas = !empty($entrevistadoresIds)
+            ? User::select(['id', 'name'])->whereIn('id', $entrevistadoresIds)->orderBy('name')->get()
+            : collect();
 
-        $gradosCatalogoBase = Grado::orderBy('orden')->get();
-        $gsActivasTodas = GradoSeccion::with(['grado', 'seccion', 'anoLectivo'])
-            ->where('activo', true)
-            ->get();
+        $gradosCatalogoBase = Grado::select(['id', 'nombre', 'nivel', 'orden'])->orderBy('orden')->get();
+        $gsActivasTodas = $gradoSecciones;
 
         $seccionesPorGradoYAnio = [];
         $seccionesPorGradoGlobal = [];
@@ -418,19 +429,24 @@ class AdmisionController extends Controller
 
         $gradosPostulaDisponibles = $gradosPostulaItems->pluck('nombre')->values();
 
-        $docentesParaAsignar = Docente::with('user')
-            ->orderBy('apellido_paterno')
-            ->orderBy('apellido_materno')
-            ->orderBy('nombres')
-            ->get();
+        if (auth()->user()->puedeEditar()) {
+            $docentesParaAsignar = Docente::select(['id', 'dni', 'nombres', 'apellido_paterno', 'apellido_materno', 'nivel', 'es_entrevistador'])
+                ->orderBy('apellido_paterno')
+                ->orderBy('apellido_materno')
+                ->orderBy('nombres')
+                ->get();
 
-        $directivosParaAsignar = Directivo::with('user')
-            ->where('activo', true)
-            ->whereIn('cargo', Directivo::CARGOS)
-            ->orderByRaw("CASE cargo WHEN 'Director(a)' THEN 1 WHEN 'Subdirector(a) de Primaria' THEN 2 WHEN 'Subdirector(a) de Secundaria' THEN 3 ELSE 4 END")
-            ->orderBy('apellidos')
-            ->orderBy('nombres')
-            ->get();
+            $directivosParaAsignar = Directivo::select(['id', 'dni', 'nombres', 'apellidos', 'cargo', 'es_entrevistador'])
+                ->where('activo', true)
+                ->whereIn('cargo', Directivo::CARGOS)
+                ->orderByRaw("CASE cargo WHEN 'Director(a)' THEN 1 WHEN 'Subdirector(a) de Primaria' THEN 2 WHEN 'Subdirector(a) de Secundaria' THEN 3 ELSE 4 END")
+                ->orderBy('apellidos')
+                ->orderBy('nombres')
+                ->get();
+        } else {
+            $docentesParaAsignar = collect();
+            $directivosParaAsignar = collect();
+        }
 
         return view('admin.admision.index', compact(
             'entrevistas',
@@ -455,7 +471,8 @@ class AdmisionController extends Controller
             'catalogoGradosFiltro',
             'todosLosAnos',
             'totalContinuidadElegible',
-            'totalContinuidadSinEstructura'
+            'totalContinuidadSinEstructura',
+            'totalNuevosConformesSinContinuidad'
         ));
     }
 

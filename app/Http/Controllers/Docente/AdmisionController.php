@@ -113,16 +113,22 @@ class AdmisionController extends Controller
             }
         }
 
-        // Métricas del docente
+        // Métricas del docente en una sola consulta agregada
         $baseMetrics = EntrevistaAdmision::where('docente_entrevistador_id', $docenteId);
         if ($anoPostula) {
             $baseMetrics->where('ano_lectivo_postula', $anoPostula);
         }
 
-        $totalMisEntrevistas = (clone $baseMetrics)->count();
-        $totalConformes = (clone $baseMetrics)->where('resultado_conformidad', 'CONFORME')->count();
-        $totalNoConformes = (clone $baseMetrics)->where('resultado_conformidad', 'NO CONFORME')->count();
-        $totalMatriculados = (clone $baseMetrics)->where('estado', 'matriculado')->count();
+        $metricsDoc = $baseMetrics->selectRaw("
+            COUNT(*) as total_mis_entrevistas,
+            SUM(CASE WHEN resultado_conformidad = 'CONFORME' THEN 1 ELSE 0 END) as total_conformes,
+            SUM(CASE WHEN resultado_conformidad = 'NO CONFORME' THEN 1 ELSE 0 END) as total_no_conformes,
+            SUM(CASE WHEN estado = 'matriculado' THEN 1 ELSE 0 END) as total_matriculados
+        ")->first();
+        $totalMisEntrevistas = (int) ($metricsDoc->total_mis_entrevistas ?? 0);
+        $totalConformes = (int) ($metricsDoc->total_conformes ?? 0);
+        $totalNoConformes = (int) ($metricsDoc->total_no_conformes ?? 0);
+        $totalMatriculados = (int) ($metricsDoc->total_matriculados ?? 0);
 
         $entrevistas = $query->orderByDesc('id')->paginate(15)->withQueryString();
 

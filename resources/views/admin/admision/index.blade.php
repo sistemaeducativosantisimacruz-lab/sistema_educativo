@@ -385,10 +385,10 @@
             <!-- Panel de Filtros -->
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100"
                  x-data='{
-                    nivelFiltro: @json((string) request("nivel", "")),
-                    gradoFiltro: @json((string) request("grado_postula", "")),
-                    seccionFiltro: @json((string) request("seccion", "")),
-                    catalogoGrados: @json($catalogoGradosFiltro ?? []),
+                    nivelFiltro: @json((string) request("nivel", ""), JSON_HEX_APOS),
+                    gradoFiltro: @json((string) request("grado_postula", ""), JSON_HEX_APOS),
+                    seccionFiltro: @json((string) request("seccion", ""), JSON_HEX_APOS),
+                    catalogoGrados: @json($catalogoGradosFiltro ?? [], JSON_HEX_APOS),
                     get gradosFiltrados() {
                         if (!this.nivelFiltro) return this.catalogoGrados;
                         return this.catalogoGrados.filter(g => g.nivel === this.nivelFiltro);
@@ -556,7 +556,7 @@
                 @elseif($totalContinuidadSinEstructura > 0)
                     <div class="p-3.5 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-indigo-950">
                         <div>
-                            Hay <strong>{{ $totalContinuidadSinEstructura }}</strong> postulante(s) de continuidad para <strong>{{ $anoPostula }}</strong>, pero aún no se han creado sus grados y secciones en el año {{ $anoPostula }}.
+                            De los postulantes <strong>Completados y CONFORME</strong> para <strong>{{ $anoPostula }}</strong>, hay <strong>{{ $totalContinuidadSinEstructura }}</strong> de continuidad (con matrícula previa para pase automático de sección)@if(($totalNuevosConformesSinContinuidad ?? 0) > 0) y <strong>{{ $totalNuevosConformesSinContinuidad }}</strong> nuevo(s)/externo(s)@endif; aún no se han creado sus grados y secciones en el año {{ $anoPostula }}.
                         </div>
                         <a href="{{ route('admin.anos-lectivos.index') }}" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 transition shrink-0">
                             Ir a Años Lectivos
@@ -1266,44 +1266,44 @@
             @php
                 $anoReporteDefault = $anoPostula ?: (($anoActivo ? (int) $anoActivo->anio : (int) $anoActual) + 1);
             @endphp
-            <div x-data="{
+            <div x-data='{
                 showConsolidadoModal: false,
-                vistaModal: 'menu',
-                nivelConsolidado: 'primaria',
-                gradosSeleccionados: ['1°', '2°', '3°', '4°', '5°', '6°'],
-                nivelConEntrevista: 'todos',
-                gradoConEntrevista: 'todos',
-                catalogoGradosReporte: @json($catalogoGradosFiltro ?? []),
+                vistaModal: "menu",
+                nivelConsolidado: "primaria",
+                gradosSeleccionados: ["1°", "2°", "3°", "4°", "5°", "6°"],
+                nivelConEntrevista: "todos",
+                gradoConEntrevista: "todos",
+                catalogoGradosReporte: @json($catalogoGradosFiltro ?? [], JSON_HEX_APOS),
                 opcionesGrado: {
-                    'todos': [
-                        { val: '1°', label: '1° Grado' },
-                        { val: '2°', label: '2° Grado' },
-                        { val: '3°', label: '3° Grado' },
-                        { val: '4°', label: '4° Grado' },
-                        { val: '5°', label: '5° Grado' },
-                        { val: '6°', label: '6° Grado' }
+                    "todos": [
+                        { val: "1°", label: "1° Grado" },
+                        { val: "2°", label: "2° Grado" },
+                        { val: "3°", label: "3° Grado" },
+                        { val: "4°", label: "4° Grado" },
+                        { val: "5°", label: "5° Grado" },
+                        { val: "6°", label: "6° Grado" }
                     ],
-                    'primaria': [
-                        { val: '1°', label: '1° Primaria' },
-                        { val: '2°', label: '2° Primaria' },
-                        { val: '3°', label: '3° Primaria' },
-                        { val: '4°', label: '4° Primaria' },
-                        { val: '5°', label: '5° Primaria' },
-                        { val: '6°', label: '6° Primaria' }
+                    "primaria": [
+                        { val: "1°", label: "1° Primaria" },
+                        { val: "2°", label: "2° Primaria" },
+                        { val: "3°", label: "3° Primaria" },
+                        { val: "4°", label: "4° Primaria" },
+                        { val: "5°", label: "5° Primaria" },
+                        { val: "6°", label: "6° Primaria" }
                     ],
-                    'secundaria': [
-                        { val: '1°', label: '1° Secundaria' },
-                        { val: '2°', label: '2° Secundaria' },
-                        { val: '3°', label: '3° Secundaria' },
-                        { val: '4°', label: '4° Secundaria' },
-                        { val: '5°', label: '5° Secundaria' }
+                    "secundaria": [
+                        { val: "1°", label: "1° Secundaria" },
+                        { val: "2°", label: "2° Secundaria" },
+                        { val: "3°", label: "3° Secundaria" },
+                        { val: "4°", label: "4° Secundaria" },
+                        { val: "5°", label: "5° Secundaria" }
                     ]
                 },
                 get gradosActuales() {
-                    return this.opcionesGrado[this.nivelConsolidado] || this.opcionesGrado['primaria'];
+                    return this.opcionesGrado[this.nivelConsolidado] || this.opcionesGrado["primaria"];
                 },
                 get gradosParaConEntrevista() {
-                    if (this.nivelConEntrevista === 'todos') return this.catalogoGradosReporte;
+                    if (this.nivelConEntrevista === "todos") return this.catalogoGradosReporte;
                     return this.catalogoGradosReporte.filter(g => g.nivel === this.nivelConEntrevista);
                 },
                 seleccionarTodos() {
@@ -1313,10 +1313,10 @@
                     this.seleccionarTodos();
                 },
                 abrirModal() {
-                    this.vistaModal = 'menu';
+                    this.vistaModal = "menu";
                     this.showConsolidadoModal = true;
                 }
-            }" @abrir-consolidado-modal.window="abrirModal()">
+            }' @abrir-consolidado-modal.window="abrirModal()">
                 <div x-show="showConsolidadoModal" class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-consolidado-title" role="dialog" aria-modal="true" x-cloak>
                     <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
                         <div x-show="showConsolidadoModal"

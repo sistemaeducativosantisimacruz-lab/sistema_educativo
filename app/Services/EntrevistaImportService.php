@@ -887,9 +887,17 @@ class EntrevistaImportService
         $dnis = $coleccion->pluck('estudiante_dni')->map(fn ($d) => trim((string) $d))->filter()->unique()->values();
         $anosPostula = $coleccion->pluck('ano_lectivo_postula')->filter()->map(fn ($a) => (int) $a)->unique()->values();
 
-        $estudiantes = Estudiante::with([
-            'matriculas' => fn ($q) => $q->orderByDesc('id')->with('gradoSeccion.grado', 'gradoSeccion.seccion', 'anoLectivo'),
-        ])
+        $estudiantes = Estudiante::select(['id', 'dni'])
+            ->with([
+                'matriculas' => fn ($q) => $q->select(['id', 'estudiante_id', 'grado_seccion_id', 'ano_lectivo_id', 'estado'])
+                    ->orderByDesc('id')
+                    ->with([
+                        'gradoSeccion:id,grado_id,seccion_id',
+                        'gradoSeccion.grado:id,nombre,nivel,orden',
+                        'gradoSeccion.seccion:id,nombre',
+                        'anoLectivo:id,anio',
+                    ]),
+            ])
             ->where(function ($q) use ($estIds, $dnis) {
                 if ($estIds->isNotEmpty()) {
                     $q->whereIn('id', $estIds);
@@ -991,9 +999,10 @@ class EntrevistaImportService
      * Obtiene las entrevistas de un año elegibles para matrícula masiva:
      * estado pendiente ('nuevo_ingresante'), estado actual 'completada' y conformidad 'CONFORME'.
      */
-    public function entrevistasElegiblesContinuidad(int $anoPostula)
+    public function entrevistasElegiblesContinuidad(int $anoPostula, array $columns = ['*'])
     {
-        return EntrevistaAdmision::where('ano_lectivo_postula', $anoPostula)
+        return EntrevistaAdmision::select($columns)
+            ->where('ano_lectivo_postula', $anoPostula)
             ->where('estado', 'nuevo_ingresante')
             ->where('estado_entrevista', 'completada')
             ->where('resultado_conformidad', 'CONFORME')
