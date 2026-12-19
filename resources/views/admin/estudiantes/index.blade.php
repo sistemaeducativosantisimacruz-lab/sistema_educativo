@@ -47,6 +47,18 @@
         },
         editTipoMatricula: {{ json_encode((count($errors) > 0 && old('_method') === 'PUT') ? old('tipo_matricula', 'Normal') : 'Normal') }},
         originalTipoMatricula: {{ json_encode((count($errors) > 0 && old('_method') === 'PUT') ? old('original_tipo_matricula', 'Normal') : 'Normal') }},
+        formatFamiliarNombre(f) {
+            if (!f) return '';
+            const apellidos = [f.apellido_paterno, f.apellido_materno]
+                .map(s => (s || '').trim())
+                .filter(s => s && s.toLowerCase() !== 'null')
+                .join(' ');
+            const nombres = (f.nombres || '').trim()
+                .replace(/^null\s*,\s*/i, '')
+                .replace(/^null$/i, '');
+            if (apellidos && nombres) return `${apellidos}, ${nombres}`;
+            return apellidos || nombres || '';
+        },
         openMoverModal(data) {
             this.selectedMatricula = data;
             this.showMoverModal = true;
@@ -264,19 +276,19 @@
                                                         apellido_materno: editEstudiante.apellido_materno || '',
                                                         fecha_nacimiento: editEstudiante.fecha_nacimiento ? editEstudiante.fecha_nacimiento.split('T')[0] : '',
                                                         colegio_inicial: editEstudiante.colegio_inicial || '',
-                                                        padre_dni: editPadre ? editPadre.dni : '',
-                                                        padre_nombres: editPadre ? (editPadre.apellido_paterno + ' ' + (editPadre.apellido_materno || '') + ', ' + editPadre.nombres) : '',
-                                                        padre_telefono: editPadre ? editPadre.telefono : '',
-                                                        madre_dni: editMadre ? editMadre.dni : '',
-                                                        madre_nombres: editMadre ? (editMadre.apellido_paterno + ' ' + (editMadre.apellido_materno || '') + ', ' + editMadre.nombres) : '',
-                                                        madre_telefono: editMadre ? editMadre.telefono : '',
-                                                        apoderado_dni: editApoderado ? editApoderado.dni : '',
-                                                        apoderado_parentesco: editApoderado ? editApoderado.parentesco : '',
-                                                        apoderado_nombres: editApoderado ? editApoderado.nombres : '',
-                                                        apoderado_apellido_paterno: editApoderado ? editApoderado.apellido_paterno : '',
-                                                        apoderado_apellido_materno: editApoderado ? editApoderado.apellido_materno : '',
-                                                        apoderado_telefono: editApoderado ? editApoderado.telefono : '',
-                                                        apoderado_direccion: editApoderado ? editApoderado.direccion : ''
+                                                        padre_dni: editPadre ? (editPadre.dni || '') : '',
+                                                        padre_nombres: formatFamiliarNombre(editPadre),
+                                                        padre_telefono: editPadre ? (editPadre.telefono || '') : '',
+                                                        madre_dni: editMadre ? (editMadre.dni || '') : '',
+                                                        madre_nombres: formatFamiliarNombre(editMadre),
+                                                        madre_telefono: editMadre ? (editMadre.telefono || '') : '',
+                                                        apoderado_dni: editApoderado ? (editApoderado.dni || '') : '',
+                                                        apoderado_parentesco: editApoderado ? (editApoderado.parentesco || '') : '',
+                                                        apoderado_nombres: editApoderado ? (editApoderado.nombres || '') : '',
+                                                        apoderado_apellido_paterno: editApoderado ? (editApoderado.apellido_paterno || '') : '',
+                                                        apoderado_apellido_materno: editApoderado ? (editApoderado.apellido_materno || '') : '',
+                                                        apoderado_telefono: editApoderado ? (editApoderado.telefono || '') : '',
+                                                        apoderado_direccion: editApoderado ? (editApoderado.direccion || '') : ''
                                                     };
                                                     originalTipoMatricula = '{{ $matricula->tipo_matricula ?? 'Normal' }}';" 
                                                     class="text-indigo-600 hover:text-indigo-900 font-bold">Editar</button>

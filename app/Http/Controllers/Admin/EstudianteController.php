@@ -194,8 +194,11 @@ class EstudianteController extends Controller
             }
 
             if ($request->filled('padre_dni') || $request->filled('padre_nombres')) {
+                $padreNombreLimpio = trim((string) preg_replace('/^null\s*,\s*/i', '', (string) ($request->padre_nombres ?? '')));
                 $padreUpdateData = [
-                    'nombres'          => mb_strtoupper($request->padre_nombres ?? ''),
+                    'nombres'          => mb_strtoupper($padreNombreLimpio),
+                    'apellido_paterno' => null,
+                    'apellido_materno' => null,
                     'telefono'         => $request->padre_telefono,
                     'parentesco'       => 'PADRE',
                 ];
@@ -215,8 +218,11 @@ class EstudianteController extends Controller
             }
 
             if ($request->filled('madre_dni') || $request->filled('madre_nombres')) {
+                $madreNombreLimpio = trim((string) preg_replace('/^null\s*,\s*/i', '', (string) ($request->madre_nombres ?? '')));
                 $madreUpdateData = [
-                    'nombres'          => mb_strtoupper($request->madre_nombres ?? ''),
+                    'nombres'          => mb_strtoupper($madreNombreLimpio),
+                    'apellido_paterno' => null,
+                    'apellido_materno' => null,
                     'telefono'         => $request->madre_telefono,
                     'parentesco'       => 'MADRE',
                 ];

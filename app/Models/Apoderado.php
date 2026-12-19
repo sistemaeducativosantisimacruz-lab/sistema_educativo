@@ -46,13 +46,21 @@ class Apoderado extends Model
      */
     public function getNombreCompletoAttribute(): string
     {
-        return trim(
-            implode(' ', array_filter([
-                $this->apellido_paterno,
-                $this->apellido_materno . ',',
-                $this->nombres,
-            ]))
-        );
+        $apellidos = trim(implode(' ', array_filter([
+            $this->apellido_paterno,
+            $this->apellido_materno,
+        ], fn ($v) => $v !== null && trim((string) $v) !== '' && strcasecmp(trim((string) $v), 'null') !== 0)));
+
+        $nombres = trim((string) preg_replace('/^null\s*,\s*/i', '', (string) ($this->nombres ?? '')));
+        if (strcasecmp($nombres, 'null') === 0) {
+            $nombres = '';
+        }
+
+        if ($apellidos !== '' && $nombres !== '') {
+            return "{$apellidos}, {$nombres}";
+        }
+
+        return $apellidos !== '' ? $apellidos : $nombres;
     }
 
     /**
