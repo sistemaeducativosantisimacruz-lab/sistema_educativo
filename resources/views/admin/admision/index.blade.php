@@ -13,15 +13,15 @@
                 </p>
             </div>
             <div x-data class="flex flex-wrap items-center gap-3">
-                <!-- Botón para abrir filtro de Descargar Consolidado -->
+                <!-- Botón para abrir modal de Generar Reportes -->
                 <button type="button"
                         onclick="window.dispatchEvent(new CustomEvent('abrir-consolidado-modal'))"
                         class="inline-flex items-center gap-2 px-4 py-2 bg-[#1F4E79] hover:bg-[#163a5c] text-white rounded-lg font-semibold text-xs uppercase tracking-wider shadow-sm transition"
-                        title="Filtrar por nivel y grados para descargar el consolidado estadístico en Excel">
+                        title="Generar reportes en Excel (Sin entrevista, Con entrevista y Consolidado)">
                     <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                     </svg>
-                    <span>Descargar Consolidado</span>
+                    <span>Generar Reportes</span>
                 </button>
 
                 <!-- Dropdown Descargar Plantilla -->
@@ -383,7 +383,37 @@
                 $admisionIndexRoute = request()->routeIs('docente.*') ? 'docente.admision.index' : 'admin.admision.index';
             @endphp
             <!-- Panel de Filtros -->
-            <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100"
+                 x-data='{
+                    nivelFiltro: @json((string) request("nivel", "")),
+                    gradoFiltro: @json((string) request("grado_postula", "")),
+                    seccionFiltro: @json((string) request("seccion", "")),
+                    catalogoGrados: @json($catalogoGradosFiltro ?? []),
+                    get gradosFiltrados() {
+                        if (!this.nivelFiltro) return this.catalogoGrados;
+                        return this.catalogoGrados.filter(g => g.nivel === this.nivelFiltro);
+                    },
+                    get seccionesDisponibles() {
+                        if (!this.gradoFiltro) return [];
+                        const found = this.catalogoGrados.find(g => g.nombre === this.gradoFiltro);
+                        return found ? (found.secciones || []) : [];
+                    },
+                    onNivelChange() {
+                        if (this.gradoFiltro && !this.gradosFiltrados.some(g => g.nombre === this.gradoFiltro)) {
+                            this.gradoFiltro = "";
+                            this.seccionFiltro = "";
+                        }
+                    },
+                    onGradoChange() {
+                        if (!this.gradoFiltro) {
+                            this.seccionFiltro = "";
+                            return;
+                        }
+                        if (this.seccionFiltro && this.seccionFiltro !== "SIN_SECCION" && !this.seccionesDisponibles.includes(this.seccionFiltro)) {
+                            this.seccionFiltro = "";
+                        }
+                    }
+                 }'>
                 <form method="GET" action="{{ route($admisionIndexRoute) }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                     <input type="hidden" name="filtrado" value="1">
                     <!-- Año -->
@@ -400,21 +430,38 @@
                     <!-- Nivel -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Nivel</label>
-                        <select name="nivel" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                        <select name="nivel" x-model="nivelFiltro" @change="onNivelChange()" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                             <option value="">Todos</option>
-                            <option value="primaria" {{ request('nivel') === 'primaria' ? 'selected' : '' }}>Primaria</option>
-                            <option value="secundaria" {{ request('nivel') === 'secundaria' ? 'selected' : '' }}>Secundaria</option>
+                            <option value="primaria">Primaria</option>
+                            <option value="secundaria">Secundaria</option>
                         </select>
                     </div>
 
                     <!-- Grado -->
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Grado Postula</label>
-                        <select name="grado_postula" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
+                        <select name="grado_postula" x-ref="gradoSelect" x-model="gradoFiltro" @change="onGradoChange()"
+                                x-effect="$nextTick(() => { if ($refs.gradoSelect) $refs.gradoSelect.value = gradoFiltro; })"
+                                class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                             <option value="">Todos</option>
-                            @foreach($gradosPostulaDisponibles as $gp)
-                                <option value="{{ $gp }}" {{ request('grado_postula') === $gp ? 'selected' : '' }}>{{ $gp }}</option>
-                            @endforeach
+                            <template x-for="g in gradosFiltrados" :key="g.nombre">
+                                <option :value="g.nombre" x-text="g.nombre"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    <!-- Sección (según el grado seleccionado) -->
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Sección</label>
+                        <select name="seccion" x-ref="seccionSelect" x-model="seccionFiltro" :disabled="!gradoFiltro"
+                                x-effect="$nextTick(() => { if ($refs.seccionSelect) $refs.seccionSelect.value = seccionFiltro; })"
+                                :class="!gradoFiltro ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-800'"
+                                class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 transition">
+                            <option value="" x-text="gradoFiltro ? 'Todas las secciones' : 'Seleccione un grado'"></option>
+                            <template x-for="sec in seccionesDisponibles" :key="'sec-' + sec">
+                                <option :value="sec" x-text="'Sección ' + sec"></option>
+                            </template>
+                            <option value="SIN_SECCION" x-show="gradoFiltro">Sin sección (Nuevos)</option>
                         </select>
                     </div>
 
@@ -460,7 +507,7 @@
                     </div>
 
                     <!-- Búsqueda -->
-                    <div class="lg:col-span-2">
+                    <div class="lg:col-span-1">
                         <label class="block text-xs font-medium text-gray-600 mb-1">Buscar (DNI / Nombre)</label>
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Ej. 74839201 o Torres" class="w-full text-xs rounded-lg border-gray-300 focus:border-indigo-500 focus:ring-indigo-500">
                     </div>
@@ -1215,11 +1262,18 @@
             </div>
             @endif
 
-            <!-- MODAL DE FILTRO PARA DESCARGAR CONSOLIDADO -->
+            <!-- MODAL CENTRAL DE GENERAR REPORTES (MENÚ + 3 VENTANAS) -->
+            @php
+                $anoReporteDefault = $anoPostula ?: (($anoActivo ? (int) $anoActivo->anio : (int) $anoActual) + 1);
+            @endphp
             <div x-data="{
                 showConsolidadoModal: false,
+                vistaModal: 'menu',
                 nivelConsolidado: 'primaria',
                 gradosSeleccionados: ['1°', '2°', '3°', '4°', '5°', '6°'],
+                nivelConEntrevista: 'todos',
+                gradoConEntrevista: 'todos',
+                catalogoGradosReporte: @json($catalogoGradosFiltro ?? []),
                 opcionesGrado: {
                     'todos': [
                         { val: '1°', label: '1° Grado' },
@@ -1248,6 +1302,10 @@
                 get gradosActuales() {
                     return this.opcionesGrado[this.nivelConsolidado] || this.opcionesGrado['primaria'];
                 },
+                get gradosParaConEntrevista() {
+                    if (this.nivelConEntrevista === 'todos') return this.catalogoGradosReporte;
+                    return this.catalogoGradosReporte.filter(g => g.nivel === this.nivelConEntrevista);
+                },
                 seleccionarTodos() {
                     this.gradosSeleccionados = this.gradosActuales.map(g => g.val);
                 },
@@ -1255,6 +1313,7 @@
                     this.seleccionarTodos();
                 },
                 abrirModal() {
+                    this.vistaModal = 'menu';
                     this.showConsolidadoModal = true;
                 }
             }" @abrir-consolidado-modal.window="abrirModal()">
@@ -1272,25 +1331,251 @@
                              x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
                              x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
                              x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
-                             class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+                             class="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-xl sm:w-full">
 
-                            <form method="GET" action="{{ route('admin.admision.descargar_consolidado') }}"
-                                  @submit="if (gradosSeleccionados.length > 0) { setTimeout(() => showConsolidadoModal = false, 400); } else { $event.preventDefault(); }">
+                            <!-- CABECERA DINÁMICA DEL MODAL -->
+                            <div class="px-6 py-4 bg-gradient-to-r from-[#1F4E79] to-[#276096] text-white flex items-center justify-between">
+                                <div class="flex items-center gap-2.5">
+                                    <svg class="w-5 h-5 text-emerald-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                    </svg>
+                                    <div>
+                                        <h3 class="text-base font-bold" id="modal-consolidado-title"
+                                            x-text="vistaModal === 'menu' ? 'Generar Reportes de Admisión' : (vistaModal === 'sin_entrevista' ? 'Reporte: Estudiantes sin Entrevista' : (vistaModal === 'con_entrevista' ? 'Reporte: Estudiantes con Entrevista' : 'Exportar Consolidado de Entrevistas'))"></h3>
+                                        <p class="text-[11px] text-blue-100"
+                                           x-text="vistaModal === 'menu' ? 'Selecciona el tipo de reporte en Excel que deseas generar.' : (vistaModal === 'sin_entrevista' ? 'Listado de estudiantes activos en el sistema que aún no pasaron entrevista.' : (vistaModal === 'con_entrevista' ? 'Postulantes entrevistados ubicados en el grado y sección al que pasan.' : 'Filtra por nivel y selecciona uno o varios grados al que postulan.'))"></p>
+                                    </div>
+                                </div>
+                                <button type="button" @click="showConsolidadoModal = false" class="text-white/80 hover:text-white">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                </button>
+                            </div>
 
-                                <div class="px-6 py-4 bg-gradient-to-r from-[#1F4E79] to-[#276096] text-white flex items-center justify-between">
-                                    <div class="flex items-center gap-2.5">
-                                        <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <!-- VISTA 0: MENÚ DE OPCIONES -->
+                            <div x-show="vistaModal === 'menu'" class="p-6 space-y-3.5">
+                                <!-- Opción 1: Sin Entrevista -->
+                                <button type="button" @click="vistaModal = 'sin_entrevista'"
+                                        class="w-full text-left p-4 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 transition group flex items-start gap-3.5 shadow-sm">
+                                    <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 group-hover:bg-amber-600 group-hover:text-white transition">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-sm text-gray-900 group-hover:text-amber-900">1. Estudiantes sin Entrevista</span>
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 uppercase">Pendientes</span>
+                                        </div>
+                                        <p class="text-xs text-gray-600 mt-1 leading-relaxed">
+                                            Identifica a los estudiantes activos que no tuvieron entrevista en el sistema, con resumen numérico por grado general y sección y selector para separar en hojas.
+                                        </p>
+                                    </div>
+                                    <svg class="w-5 h-5 text-gray-400 group-hover:text-amber-600 self-center shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                    </svg>
+                                </button>
+
+                                <!-- Opción 2: Con Entrevista -->
+                                <button type="button" @click="vistaModal = 'con_entrevista'"
+                                        class="w-full text-left p-4 rounded-xl border border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/40 transition group flex items-start gap-3.5 shadow-sm">
+                                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-sm text-gray-900 group-hover:text-emerald-900">2. Estudiantes con Entrevista</span>
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 uppercase">Grado/Sec. Destino</span>
+                                        </div>
+                                        <p class="text-xs text-gray-600 mt-1 leading-relaxed">
+                                            Descarga la nómina de quienes sí pasaron entrevista, ubicando las hojas y estudiantes automáticamente en el grado y sección al que pasan.
+                                        </p>
+                                    </div>
+                                    <svg class="w-5 h-5 text-gray-400 group-hover:text-emerald-600 self-center shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                    </svg>
+                                </button>
+
+                                <!-- Opción 3: Consolidado Estadístico -->
+                                <button type="button" @click="vistaModal = 'consolidado'"
+                                        class="w-full text-left p-4 rounded-xl border border-gray-200 hover:border-[#1F4E79] hover:bg-blue-50/40 transition group flex items-start gap-3.5 shadow-sm">
+                                    <div class="w-10 h-10 rounded-xl bg-blue-100 text-[#1F4E79] flex items-center justify-center shrink-0 group-hover:bg-[#1F4E79] group-hover:text-white transition">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                                         </svg>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-sm text-gray-900 group-hover:text-[#1F4E79]">3. Consolidado Estadístico Oficial</span>
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-[#1F4E79] uppercase">4 Hojas</span>
+                                        </div>
+                                        <p class="text-xs text-gray-600 mt-1 leading-relaxed">
+                                            Reporte estadístico completo (Consolidado General, Salud y Geografía, Ocupaciones y BD Consolidada) filtrado por nivel y grados.
+                                        </p>
+                                    </div>
+                                    <svg class="w-5 h-5 text-gray-400 group-hover:text-[#1F4E79] self-center shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <div x-show="vistaModal === 'menu'" class="px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end">
+                                <button type="button" @click="showConsolidadoModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                    Cerrar
+                                </button>
+                            </div>
+
+                            <!-- VISTA 1: ESTUDIANTES SIN ENTREVISTA -->
+                            <form x-show="vistaModal === 'sin_entrevista'" method="GET" action="{{ route('admin.admision.reporte_sin_entrevista') }}"
+                                  @submit="setTimeout(() => showConsolidadoModal = false, 400)">
+                                <div class="p-6 space-y-4">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div>
-                                            <h3 class="text-base font-bold" id="modal-consolidado-title">Exportar Consolidado de Entrevistas</h3>
-                                            <p class="text-[11px] text-blue-100">Filtra por nivel y selecciona uno o varios grados al que postulan.</p>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Año de Entrevista a Evaluar</label>
+                                            <select name="ano_postula" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79] font-semibold">
+                                                @foreach($todosLosAnos as $anio)
+                                                    <option value="{{ $anio }}" {{ $anoReporteDefault == $anio ? 'selected' : '' }}>Año {{ $anio }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nivel Educativo</label>
+                                            <select name="nivel" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79]">
+                                                <option value="todos">Todos los Niveles</option>
+                                                <option value="primaria">Solo Primaria</option>
+                                                <option value="secundaria">Solo Secundaria</option>
+                                            </select>
                                         </div>
                                     </div>
-                                    <button type="button" @click="showConsolidadoModal = false" class="text-white/80 hover:text-white">
-                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                    </button>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Separación de Hojas (Libros) en Excel</label>
+                                        <select name="agrupacion" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79] font-medium">
+                                            <option value="grado_seccion" selected>Separar hojas por Grado y Sección (ej. 1ro Primaria - A, 1ro Primaria - B...)</option>
+                                            <option value="grado">Separar hojas solo por Grado (ej. 1ro Primaria, 2do Primaria...)</option>
+                                            <option value="unico">Un solo listado general (sin separar por aula)</option>
+                                        </select>
+                                        <p class="text-[11px] text-gray-500 mt-1">
+                                            La primera hoja (<strong>Resumen General</strong>) siempre mostrará el cuadro con cantidades en números por grado general y sección.
+                                        </p>
+                                    </div>
+
+                                    <div class="space-y-2.5 pt-1 bg-amber-50/60 border border-amber-100 rounded-xl p-3.5">
+                                        <label class="flex items-start gap-2.5 cursor-pointer text-xs text-gray-700">
+                                            <input type="hidden" name="incluir_borradores" value="0">
+                                            <input type="checkbox" name="incluir_borradores" value="1" checked class="mt-0.5 rounded border-gray-300 text-[#1F4E79] focus:ring-[#1F4E79]">
+                                            <span><strong>Incluir borradores En Progreso</strong> como pendientes (no tienen entrevista completada aún).</span>
+                                        </label>
+                                        <label class="flex items-start gap-2.5 cursor-pointer text-xs text-gray-700">
+                                            <input type="hidden" name="excluir_quinto_sec" value="0">
+                                            <input type="checkbox" name="excluir_quinto_sec" value="1" checked class="mt-0.5 rounded border-gray-300 text-[#1F4E79] focus:ring-[#1F4E79]">
+                                            <span><strong>Excluir 5° de Secundaria</strong> al evaluar el año siguiente (estudiantes que egresan).</span>
+                                        </label>
+                                    </div>
                                 </div>
+
+                                <div class="px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+                                    <button type="button" @click="vistaModal = 'menu'" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 transition">
+                                        <span>← Regresar</span>
+                                    </button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" @click="showConsolidadoModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                            Cancelar
+                                        </button>
+                                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow-sm transition">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                            <span>Descargar Excel</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <!-- VISTA 2: ESTUDIANTES CON ENTREVISTA (GRADO Y SECCIÓN AL QUE PASAN) -->
+                            <form x-show="vistaModal === 'con_entrevista'" method="GET" action="{{ route('admin.admision.reporte_con_entrevista') }}"
+                                  @submit="setTimeout(() => showConsolidadoModal = false, 400)">
+                                <div class="p-6 space-y-4">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Año de Postulación</label>
+                                            <select name="ano_postula" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79] font-semibold">
+                                                @foreach($todosLosAnos as $anio)
+                                                    <option value="{{ $anio }}" {{ $anoReporteDefault == $anio ? 'selected' : '' }}>Año {{ $anio }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Nivel Educativo</label>
+                                            <select name="nivel" x-model="nivelConEntrevista" @change="gradoConEntrevista = 'todos'" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79]">
+                                                <option value="todos">Todos los Niveles</option>
+                                                <option value="primaria">Solo Primaria</option>
+                                                <option value="secundaria">Solo Secundaria</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Grado al que Pasa</label>
+                                            <select name="grado" x-model="gradoConEntrevista" class="w-full text-xs rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79]">
+                                                <option value="todos">Todos los Grados</option>
+                                                <template x-for="g in gradosParaConEntrevista" :key="'rep-' + g.nombre">
+                                                    <option :value="g.nombre" x-text="g.nombre"></option>
+                                                </template>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Estado Ficha</label>
+                                            <select name="estado_filtro" class="w-full text-xs rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79]">
+                                                <option value="completadas" selected>Solo Completadas</option>
+                                                <option value="todas">Completadas + En Progreso</option>
+                                                <option value="matriculados">Solo Ya Matriculados</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Conformidad</label>
+                                            <select name="conformidad" class="w-full text-xs rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79]">
+                                                <option value="todas" selected>Todas</option>
+                                                <option value="CONFORME">Solo CONFORME</option>
+                                                <option value="NO CONFORME">Solo NO CONFORME</option>
+                                                <option value="PENDIENTE">Pendiente</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Separación de Hojas (Libros) en Excel</label>
+                                        <select name="agrupacion" class="w-full text-sm rounded-lg border-gray-300 focus:border-[#1F4E79] focus:ring-[#1F4E79] font-medium">
+                                            <option value="grado_seccion" selected>Separar hojas por Grado y Sección al que pasan (ej. 2do Primaria - B...)</option>
+                                            <option value="grado">Separar hojas por Grado al que pasan</option>
+                                            <option value="unico">Un solo listado general (sin separar por aula)</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 leading-relaxed">
+                                        <strong>Ubicación automática por promoción:</strong> Los estudiantes de continuidad y las hojas del Excel serán ubicados en el <strong>grado y sección destino al que pasan</strong> (y la hoja 1 mostrará el cuadro numérico por grado general y sección).
+                                    </div>
+                                </div>
+
+                                <div class="px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+                                    <button type="button" @click="vistaModal = 'menu'" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 transition">
+                                        <span>← Regresar</span>
+                                    </button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" @click="showConsolidadoModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                            Cancelar
+                                        </button>
+                                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow-sm transition">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                                            <span>Descargar Excel</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+
+                            <!-- VISTA 3: CONSOLIDADO ESTADÍSTICO OFICIAL -->
+                            <form x-show="vistaModal === 'consolidado'" method="GET" action="{{ route('admin.admision.descargar_consolidado') }}"
+                                  @submit="if (gradosSeleccionados.length > 0) { setTimeout(() => showConsolidadoModal = false, 400); } else { $event.preventDefault(); }">
 
                                 <div class="p-6 space-y-5">
                                     <!-- Año de Postulación -->
@@ -1372,18 +1657,23 @@
                                     </div>
                                 </div>
 
-                                <div class="px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
-                                    <button type="button" @click="showConsolidadoModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
-                                        Cancelar
+                                <div class="px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+                                    <button type="button" @click="vistaModal = 'menu'" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700 hover:bg-gray-100 transition">
+                                        <span>← Regresar</span>
                                     </button>
-                                    <button type="submit"
-                                            :disabled="gradosSeleccionados.length === 0"
-                                            class="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1F4E79] hover:bg-[#163a5c] disabled:bg-gray-300 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow-sm transition">
-                                        <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                                        </svg>
-                                        <span>Descargar Excel</span>
-                                    </button>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" @click="showConsolidadoModal = false" class="px-4 py-2 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-50 transition">
+                                            Cancelar
+                                        </button>
+                                        <button type="submit"
+                                                :disabled="gradosSeleccionados.length === 0"
+                                                class="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1F4E79] hover:bg-[#163a5c] disabled:bg-gray-300 text-white rounded-lg text-xs font-bold uppercase tracking-wider shadow-sm transition">
+                                            <svg class="w-4 h-4 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                                            </svg>
+                                            <span>Descargar Excel</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </form>
                         </div>

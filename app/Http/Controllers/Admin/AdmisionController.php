@@ -8,10 +8,12 @@ use App\Models\Bimestre;
 use App\Models\Directivo;
 use App\Models\Docente;
 use App\Models\EntrevistaAdmision;
+use App\Models\Grado;
 use App\Models\GradoSeccion;
 use App\Models\User;
 use App\Services\ConsolidadoEntrevistasExportService;
 use App\Services\EntrevistaImportService;
+use App\Services\ReporteEntrevistasAdmisionExportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -103,7 +105,7 @@ class AdmisionController extends Controller
         }
 
         $esFiltroExplicito = $request->boolean('filtrado')
-            || $request->hasAny(['search', 'nivel', 'grado_postula', 'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista']);
+            || $request->hasAny(['search', 'nivel', 'grado_postula', 'seccion', 'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista']);
 
         // Si el año inicial o en sesión (sin filtro explícito del formulario) tiene 0 entrevistas pero existen otros años con fichas,
         // auto-corregir para no mostrar una pantalla vacía al entrar
@@ -205,6 +207,32 @@ class AdmisionController extends Controller
             }
         }
 
+        // Filtro por sección (resuelta por sección asignada, matrícula o pase de continuidad)
+        if ($seccionFiltro = trim((string) $request->get('seccion', ''))) {
+            $candidatasSeccion = (clone $query)->with([
+                'seccionAsignada.seccion',
+                'matricula.gradoSeccion.seccion',
+            ])->get([
+                'id', 'estudiante_id', 'estudiante_dni', 'ano_lectivo_postula',
+                'grado_postula', 'nivel', 'grado_seccion_asignada_id', 'matricula_id',
+            ]);
+
+            $contSeccionMap = $service->resolverContinuidadEntrevistas($candidatasSeccion);
+            $matchingIds = $candidatasSeccion->filter(function ($ent) use ($seccionFiltro, $contSeccionMap) {
+                $secNombre = $ent->seccionAsignada?->seccion?->nombre
+                    ?? $ent->matricula?->gradoSeccion?->seccion?->nombre
+                    ?? ($contSeccionMap[$ent->id]['destino_seccion'] ?? null);
+
+                if ($seccionFiltro === 'SIN_SECCION') {
+                    return empty($secNombre);
+                }
+
+                return strcasecmp(trim((string) $secNombre), $seccionFiltro) === 0;
+            })->pluck('id')->all();
+
+            $query->whereIn('id', !empty($matchingIds) ? $matchingIds : [-1]);
+        }
+
         // Métricas / KPIs calculadas sobre el año seleccionado (o global si se filtran todos)
         $baseMetrics = EntrevistaAdmision::query();
         if ($anoPostula) {
@@ -224,7 +252,7 @@ class AdmisionController extends Controller
 
         if (!$request->ajax() && !$request->wantsJson()) {
             $listQuery = $request->only([
-                'ano_postula', 'search', 'nivel', 'grado_postula',
+                'ano_postula', 'search', 'nivel', 'grado_postula', 'seccion',
                 'resultado_conformidad', 'estado', 'docente_id', 'fecha_entrevista', 'filtrado',
             ]);
             if (!isset($listQuery['ano_postula'])) {
@@ -290,7 +318,36 @@ class AdmisionController extends Controller
             ->orderBy('name')
             ->get();
 
-        $gradosPostulaDisponibles = EntrevistaAdmision::select('nivel', 'grado_postula')
+        $gradosCatalogoBase = Grado::orderBy('orden')->get();
+        $gsActivasTodas = GradoSeccion::with(['grado', 'seccion', 'anoLectivo'])
+            ->where('activo', true)
+            ->get();
+
+        $seccionesPorGradoYAnio = [];
+        $seccionesPorGradoGlobal = [];
+        foreach ($gsActivasTodas as $gsRow) {
+            $gKey = EntrevistaImportService::normalizarGradoKey($gsRow->grado?->nombre, $gsRow->grado?->nivel);
+            $secNom = trim((string) ($gsRow->seccion?->nombre ?? ''));
+            $anioRow = (int) ($gsRow->anoLectivo?->anio ?? 0);
+            if ($gKey && $secNom !== '') {
+                $seccionesPorGradoYAnio[$gKey][$anioRow][$secNom] = true;
+                $seccionesPorGradoGlobal[$gKey][$secNom] = true;
+            }
+        }
+
+        $gradosCatalogoOrdenado = $gradosCatalogoBase->sortBy('orden')->values();
+        $prevKeyByCurrentKey = [];
+        for ($idxG = 1; $idxG < $gradosCatalogoOrdenado->count(); $idxG++) {
+            $currG = $gradosCatalogoOrdenado[$idxG];
+            $prevG = $gradosCatalogoOrdenado[$idxG - 1];
+            $currKey = EntrevistaImportService::normalizarGradoKey($currG->nombre, $currG->nivel);
+            $prevKey = EntrevistaImportService::normalizarGradoKey($prevG->nombre, $prevG->nivel);
+            if ($currKey && $prevKey) {
+                $prevKeyByCurrentKey[$currKey] = $prevKey;
+            }
+        }
+
+        $gradosPostulaItems = EntrevistaAdmision::select('nivel', 'grado_postula')
             ->distinct()
             ->get()
             ->map(function ($row) {
@@ -299,6 +356,7 @@ class AdmisionController extends Controller
                 [$num, $niv] = array_pad(explode('|', $key, 2), 2, '');
                 return [
                     'key' => $key,
+                    'nivel' => $niv ?: strtolower((string) $row->nivel),
                     'orden_nivel' => $niv === 'primaria' ? 1 : ($niv === 'secundaria' ? 2 : 3),
                     'orden_num' => is_numeric($num) ? (int) $num : 99,
                     'nombre' => $canonico,
@@ -310,8 +368,55 @@ class AdmisionController extends Controller
                 fn ($a, $b) => $a['orden_num'] <=> $b['orden_num'],
                 fn ($a, $b) => strcmp($a['nombre'], $b['nombre']),
             ])
-            ->pluck('nombre')
             ->values();
+
+        // Garantizar que también aparezcan todos los grados del catálogo oficial en el filtro
+        $keysExistentes = $gradosPostulaItems->pluck('key')->all();
+        foreach ($gradosCatalogoOrdenado as $gCat) {
+            $kCat = EntrevistaImportService::normalizarGradoKey($gCat->nombre, $gCat->nivel);
+            if ($kCat && !in_array($kCat, $keysExistentes, true)) {
+                [$num, $niv] = array_pad(explode('|', $kCat, 2), 2, '');
+                $gradosPostulaItems->push([
+                    'key' => $kCat,
+                    'nivel' => $niv ?: strtolower((string) $gCat->nivel),
+                    'orden_nivel' => $niv === 'primaria' ? 1 : ($niv === 'secundaria' ? 2 : 3),
+                    'orden_num' => is_numeric($num) ? (int) $num : 99,
+                    'nombre' => $gCat->nombre,
+                ]);
+                $keysExistentes[] = $kCat;
+            }
+        }
+        $gradosPostulaItems = $gradosPostulaItems->sortBy([
+            fn ($a, $b) => $a['orden_nivel'] <=> $b['orden_nivel'],
+            fn ($a, $b) => $a['orden_num'] <=> $b['orden_num'],
+            fn ($a, $b) => strcmp($a['nombre'], $b['nombre']),
+        ])->values();
+
+        $catalogoGradosFiltro = $gradosPostulaItems->map(function ($item) use ($anoPostula, $anoActual, $seccionesPorGradoYAnio, $seccionesPorGradoGlobal, $prevKeyByCurrentKey) {
+            $gKey = $item['key'];
+            $prevKey = $prevKeyByCurrentKey[$gKey] ?? null;
+            $secs = [];
+            if ($anoPostula && !empty($seccionesPorGradoYAnio[$gKey][$anoPostula])) {
+                $secs = array_keys($seccionesPorGradoYAnio[$gKey][$anoPostula]);
+            } elseif ($anoPostula && $anoPostula > $anoActual && $prevKey) {
+                $secs = array_keys($seccionesPorGradoYAnio[$prevKey][$anoActual] ?? $seccionesPorGradoGlobal[$prevKey] ?? []);
+            } elseif (!$anoPostula && $prevKey) {
+                $secs = array_values(array_unique(array_merge(
+                    array_keys($seccionesPorGradoGlobal[$gKey] ?? []),
+                    array_keys($seccionesPorGradoGlobal[$prevKey] ?? [])
+                )));
+            } else {
+                $secs = array_keys($seccionesPorGradoYAnio[$gKey][$anoActual] ?? $seccionesPorGradoGlobal[$gKey] ?? []);
+            }
+            sort($secs, SORT_NATURAL);
+            return [
+                'nombre' => $item['nombre'],
+                'nivel' => $item['nivel'],
+                'secciones' => $secs,
+            ];
+        })->values();
+
+        $gradosPostulaDisponibles = $gradosPostulaItems->pluck('nombre')->values();
 
         $docentesParaAsignar = Docente::with('user')
             ->orderBy('apellido_paterno')
@@ -347,6 +452,7 @@ class AdmisionController extends Controller
             'docentesParaAsignar',
             'directivosParaAsignar',
             'gradosPostulaDisponibles',
+            'catalogoGradosFiltro',
             'todosLosAnos',
             'totalContinuidadElegible',
             'totalContinuidadSinEstructura'
@@ -447,6 +553,70 @@ class AdmisionController extends Controller
         }
 
         return $exportService->exportar($entrevistas, $gradoFiltroTexto, $anoPostula ?: $anoActual, $nivelFiltro);
+    }
+
+    /**
+     * Genera y descarga el reporte Excel de estudiantes activos que NO pasaron entrevista.
+     */
+    public function descargarSinEntrevista(Request $request, ReporteEntrevistasAdmisionExportService $reportService): StreamedResponse|\Illuminate\Http\RedirectResponse
+    {
+        $anoActual = AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
+        $anoPostula = $request->filled('ano_postula') && $request->get('ano_postula') !== 'todos'
+            ? (int) $request->get('ano_postula')
+            : ($anoActual + 1);
+
+        $nivelFiltro = (string) $request->get('nivel', 'todos');
+        $agrupacion = (string) $request->get('agrupacion', 'grado_seccion');
+        $excluirQuintoSec = $request->boolean('excluir_quinto_sec', true);
+        $incluirBorradores = $request->boolean('incluir_borradores', true);
+
+        $resultado = $reportService->exportarSinEntrevista(
+            $anoPostula,
+            $nivelFiltro,
+            $agrupacion,
+            $excluirQuintoSec,
+            $incluirBorradores,
+            $anoActual
+        );
+
+        if (!empty($resultado['empty'])) {
+            return back()->with('warning', $resultado['message']);
+        }
+
+        return $resultado['response'];
+    }
+
+    /**
+     * Genera y descarga el reporte Excel de estudiantes que SÍ pasaron entrevista,
+     * ubicándolos en el grado y sección al que pasan.
+     */
+    public function descargarConEntrevista(Request $request, ReporteEntrevistasAdmisionExportService $reportService): StreamedResponse|\Illuminate\Http\RedirectResponse
+    {
+        $anoActual = AnoLectivo::where('activo', true)->value('anio') ?? (int) date('Y');
+        $anoPostula = $request->filled('ano_postula') && $request->get('ano_postula') !== 'todos'
+            ? (int) $request->get('ano_postula')
+            : ($anoActual + 1);
+
+        $nivelFiltro = (string) $request->get('nivel', 'todos');
+        $agrupacion = (string) $request->get('agrupacion', 'grado_seccion');
+        $estadoFiltro = (string) $request->get('estado_filtro', 'completadas');
+        $conformidadFiltro = (string) $request->get('conformidad', 'todas');
+        $gradoFiltro = $request->filled('grado') ? (string) $request->get('grado') : null;
+
+        $resultado = $reportService->exportarConEntrevista(
+            $anoPostula,
+            $nivelFiltro,
+            $agrupacion,
+            $estadoFiltro,
+            $conformidadFiltro,
+            $gradoFiltro
+        );
+
+        if (!empty($resultado['empty'])) {
+            return back()->with('warning', $resultado['message']);
+        }
+
+        return $resultado['response'];
     }
 
     /**

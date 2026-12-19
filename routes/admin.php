@@ -74,6 +74,8 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         Route::get('/buscar-estudiantes', [AdmisionController::class, 'buscarEstudiantes'])->name('buscar-estudiantes');
         Route::get('/plantilla', [AdmisionController::class, 'descargarPlantilla'])->name('plantilla');
         Route::get('/descargar-consolidado', [AdmisionController::class, 'descargarConsolidado'])->name('descargar_consolidado');
+        Route::get('/reporte-sin-entrevista', [AdmisionController::class, 'descargarSinEntrevista'])->name('reporte_sin_entrevista');
+        Route::get('/reporte-con-entrevista', [AdmisionController::class, 'descargarConEntrevista'])->name('reporte_con_entrevista');
 
         Route::middleware('entrevistador')->group(function () {
             Route::get('/entrevista/crear', [AdmisionController::class, 'create'])->name('create');
