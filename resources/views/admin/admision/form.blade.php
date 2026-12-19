@@ -129,7 +129,9 @@
                         </span>
                     </template>
                     <template x-if="!isSaving && !isOffline && !hasUnsyncedLocalDraft && !autosaveError && !lastSaved">
-                        <span class="text-xs text-gray-600 font-semibold">Autoguardado y respaldo local activados</span>
+                        <span class="text-xs font-semibold"
+                              :class="(entrevistaId || tieneDatosEstudiante()) ? 'text-gray-600' : 'text-amber-700'"
+                              x-text="(entrevistaId || tieneDatosEstudiante()) ? 'Autoguardado y respaldo local activados' : 'Autoguardado en espera: seleccione o ingrese los datos del estudiante'"></span>
                     </template>
                 </div>
 
@@ -2101,6 +2103,7 @@
             },
 
             guardarEnCacheLocal(sincronizado = false) {
+                if (!this.puedeAutoguardar()) return;
                 try {
                     const key = this.obtenerClaveCacheLocal();
                     const data = {
@@ -2160,7 +2163,7 @@
                         return false;
                     }
 
-                    // Solo restaurar automáticamente si quedó pendiente de sincronizar y no es más antiguo que el servidor
+                    // Solo restaurar automáticamente si quedó pendiente de sincronizar, es más reciente que el servidor y contiene datos del estudiante
                     if (parsed.synced === true) return false;
                     if (config.entrevistaId && config.serverUpdatedAt && parsed.localUpdatedAt && parsed.localUpdatedAt + 5000 < config.serverUpdatedAt) {
                         window.localStorage.removeItem(key);
@@ -2168,6 +2171,13 @@
                     }
 
                     const s = parsed.snapshot;
+                    const snapDni = String(s.estudianteDni || '').replace(/\D/g, '');
+                    const snapNom = String(s.estudianteNombres || '').trim();
+                    const snapApe = String(s.estudianteApellidoPaterno || '').trim();
+                    if (!this.entrevistaId && snapDni.length < 8 && (snapNom.length < 2 || snapApe.length < 2)) {
+                        window.localStorage.removeItem(key);
+                        return false;
+                    }
                     const camposDirectos = [
                         'anoLectivo', 'nivel', 'gradoPostula', 'estudianteDni', 'estudianteNombres',
                         'estudianteApellidoPaterno', 'estudianteApellidoMaterno', 'estudianteSexo',
@@ -3072,10 +3082,28 @@
                 this.triggerAutosave();
             },
 
+            tieneDatosEstudiante() {
+                const dni = (this.estudianteDni || '').replace(/\D/g, '');
+                const nombres = (this.estudianteNombres || '').trim();
+                const apePat = (this.estudianteApellidoPaterno || '').trim();
+                return dni.length === 8 || (nombres.length >= 2 && apePat.length >= 2);
+            },
+
+            puedeAutoguardar() {
+                return Boolean(this.entrevistaId) || this.tieneDatosEstudiante();
+            },
+
             triggerAutosave() {
                 clearTimeout(this.debounceTimer);
                 clearTimeout(this.localCacheTimer);
                 if (this.isClosing) return;
+
+                // No autoguardar ni generar borrador al abrir/editar si aún no se han seleccionado o llenado los datos del estudiante
+                if (!this.puedeAutoguardar()) {
+                    this.pendingAutosave = false;
+                    this.hasUnsyncedLocalDraft = false;
+                    return;
+                }
 
                 this.saveSeq++;
                 this.pendingAutosave = true;
@@ -3232,6 +3260,11 @@
 
             async guardarProgresoAutomatico() {
                 if (this.isClosing) return;
+                if (!this.puedeAutoguardar()) {
+                    this.pendingAutosave = false;
+                    this.hasUnsyncedLocalDraft = false;
+                    return;
+                }
                 if (!navigator.onLine) {
                     this.isOffline = true;
                     this.guardarEnCacheLocal(false);
