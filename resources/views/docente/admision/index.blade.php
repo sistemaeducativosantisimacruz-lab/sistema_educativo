@@ -12,7 +12,18 @@
                     Descargue el formato oficial, realice las entrevistas a los padres de familia y suba los archivos procesados.
                 </p>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+                <!-- Botón Ver Todas las Entrevistas (Solo Lectura) -->
+                <a href="{{ route('docente.admision.consulta') }}"
+                   class="inline-flex items-center gap-2 px-4 py-2 bg-sky-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-widest hover:bg-sky-700 shadow-sm transition"
+                   title="Ver todas las entrevistas registradas y sus datos llenados en modo solo lectura">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                    Ver Entrevistas (Solo Lectura)
+                </a>
+
                 <!-- Dropdown Descargar Plantilla -->
                 <div class="relative" x-data="{ open: false }" @click.outside="open = false">
                     <button @click="open = !open" type="button" class="inline-flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 rounded-lg font-semibold text-xs text-gray-700 uppercase tracking-widest shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
@@ -490,7 +501,11 @@
                                     </div>
                                 </div>
 
-                                <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 flex justify-end">
+                                <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
+                                    <a :href="`{{ url('docente/admision/consulta') }}/${selectedEntrevista.id}?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`"
+                                       class="px-4 py-2 bg-sky-600 text-white rounded-lg text-xs font-semibold hover:bg-sky-700 transition">
+                                        Ver Ficha Completa
+                                    </a>
                                     <button type="button" @click="showDetailModal = false" class="px-4 py-2 bg-gray-800 text-white rounded-lg text-xs font-semibold hover:bg-gray-700 transition">
                                         Cerrar
                                     </button>

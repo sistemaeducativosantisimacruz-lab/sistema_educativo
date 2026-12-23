@@ -13,6 +13,17 @@
                 </p>
             </div>
             <div x-data class="flex flex-wrap items-center gap-3">
+                <!-- Botón Ver Entrevistas (Solo Lectura) -->
+                <a href="{{ route('admin.admision.consulta') }}"
+                   class="inline-flex items-center gap-2 px-4 py-2 bg-sky-600 border border-transparent rounded-lg font-semibold text-xs text-white uppercase tracking-wider shadow-sm hover:bg-sky-700 transition"
+                   title="Consultar todas las entrevistas en vista de solo lectura (con filtro de grado actual → grado al que pasan)">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                    </svg>
+                    <span>Ver Entrevistas (Solo Lectura)</span>
+                </a>
+
                 <!-- Botón para abrir modal de Generar Reportes -->
                 <button type="button"
                         onclick="window.dispatchEvent(new CustomEvent('abrir-consolidado-modal'))"
@@ -1143,7 +1154,11 @@
                                     </div>
                                 </div>
 
-                                <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 flex justify-end">
+                                <div class="px-6 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
+                                    <a :href="`{{ url('admin/admision/consulta') }}/${selectedEntrevista.id}?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`"
+                                       class="px-4 py-2 bg-sky-600 text-white rounded-lg text-xs font-semibold hover:bg-sky-700 transition">
+                                        Ver Ficha Completa
+                                    </a>
                                     <button type="button" @click="showDetailModal = false" class="px-4 py-2 bg-gray-800 text-white rounded-lg text-xs font-semibold hover:bg-gray-700 transition">
                                         Cerrar
                                     </button>

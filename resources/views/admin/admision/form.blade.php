@@ -10,6 +10,18 @@
             box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.45) !important;
             background-color: rgba(136, 19, 55, 0.45) !important;
         }
+        .solo-lectura-fieldset :is(input, select, textarea) {
+            color: #111827 !important;
+            opacity: 1 !important;
+            cursor: default !important;
+        }
+        .solo-lectura-fieldset button {
+            cursor: default !important;
+        }
+        .solo-lectura-dark :is(input, select, textarea) {
+            color: #ffffff !important;
+            opacity: 1 !important;
+        }
     </style>
     <x-slot name="header">
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -20,11 +32,16 @@
                     </svg>
                 </a>
                 <div>
-                    <h2 class="font-black text-xl text-black leading-tight flex items-center gap-2">
+                    <h2 class="font-black text-xl text-black leading-tight flex flex-wrap items-center gap-2">
                         <span>Ficha de Entrevista a Padres de Familia</span>
                         <span class="text-xs px-3 py-1 rounded-full font-black tracking-wider uppercase border {{ $entrevista->esBorrador() ? 'bg-amber-100 text-black border-amber-400' : ($entrevista->estaCompletada() ? 'bg-emerald-100 text-black border-emerald-400' : 'bg-gray-100 text-black border-gray-400') }}">
                             {{ $entrevista->id ? ($entrevista->esBorrador() ? 'En Progreso (Borrador)' : 'Completada') : 'Nueva Ficha en Línea' }}
                         </span>
+                        @if(!empty($readOnly))
+                            <span class="text-xs px-3 py-1 rounded-full font-black tracking-wider uppercase border bg-sky-100 text-sky-900 border-sky-400">
+                                Modo Solo Lectura
+                            </span>
+                        @endif
                     </h2>
                     <p class="text-xs text-gray-700 mt-0.5">
                         Proceso de Admisión y Continuidad (Paso de Grado) · Entrevistador: <strong class="text-black font-black">{{ ($entrevista->id && $entrevista->docenteEntrevistador) ? $entrevista->docenteEntrevistador->name : Auth::user()->name }}</strong>
@@ -86,6 +103,7 @@
             defaultGradoPrimaria: {{ json_encode($gradosPrimaria->first()?->nombre ?? '1ro Primaria', JSON_UNESCAPED_UNICODE) }},
             defaultGradoSecundaria: {{ json_encode($gradosSecundaria->first()?->nombre ?? '1ro Secundaria', JSON_UNESCAPED_UNICODE) }},
             hermanosInversos: {{ json_encode($hermanosInversos ?? [], JSON_UNESCAPED_UNICODE) }},
+            readOnly: {{ !empty($readOnly) ? 'true' : 'false' }},
             storeUrl: {{ json_encode($routeStore, JSON_UNESCAPED_UNICODE) }},
             cerrarUrlTemplate: {{ json_encode($routeCerrar, JSON_UNESCAPED_UNICODE) }},
             editUrlTemplate: {{ json_encode($routeEdit ?? '', JSON_UNESCAPED_UNICODE) }},
@@ -99,6 +117,36 @@
 
         <!-- BARRA FLOTANTE DE ESTADO Y ACCIONES RÁPIDAS -->
         <div class="sticky top-4 z-40 mb-6 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg border border-gray-300 flex flex-wrap items-center justify-between gap-3 transition-all">
+            @if(!empty($readOnly))
+                <div class="flex flex-wrap items-center gap-3">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-sky-100 text-sky-900 border border-sky-300">
+                        <svg class="w-4 h-4 text-sky-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                        </svg>
+                        <span>Modo Solo Lectura — Visualización sin permisos de edición</span>
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <a href="{{ $routeBack }}"
+                       class="px-3.5 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-400 text-black rounded-xl text-xs font-black shadow-sm transition flex items-center gap-1.5"
+                       title="Volver al listado de consulta">
+                        <svg class="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                        </svg>
+                        <span>Volver</span>
+                    </a>
+
+                    <button type="button" onclick="window.print()"
+                            class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-black shadow-sm transition flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
+                        </svg>
+                        <span>Imprimir / PDF</span>
+                    </button>
+                </div>
+            @else
             <div class="flex items-center gap-3">
                 <div class="flex items-center gap-2">
                     <template x-if="isSaving">
@@ -187,9 +235,11 @@
                     <span x-text="isClosing ? 'Registrando...' : 'Registrar y Cerrar'"></span>
                 </button>
             </div>
+            @endif
         </div>
 
         <form @submit.prevent="registrarYCerrar()" class="space-y-6">
+        @if(!empty($readOnly)) <fieldset disabled class="contents solo-lectura-fieldset"> @endif
 
             <!-- 1. ENCABEZADO Y BUSCADOR DE ESTUDIANTE EXISTENTE (REINSCRIPCIÓN / PASO DE GRADO) -->
             <div class="bg-white rounded-2xl p-6 shadow-sm border-2 border-gray-300">
@@ -261,6 +311,7 @@
                     </div>
                 </div>
 
+                @if(empty($readOnly))
                 <!-- BUSCADOR EN VIVO DE ESTUDIANTE EXISTENTE (PARA ARRASTRAR DATOS) -->
                 <div class="mt-4 pt-2 bg-gray-50 p-4 rounded-xl border border-gray-300">
                     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-2">
@@ -352,6 +403,7 @@
                         </div>
                     </template>
                 </div>
+                @endif
             </div>
 
             <!-- 2. IDENTIFICACIÓN DEL ESTUDIANTE -->
@@ -795,7 +847,7 @@
 
                         <!-- PANEL DINÁMICO DE HERMANOS -->
                         <div x-show="respuestas.hermanos_en_ie === 'Sí'" x-cloak class="mt-3 pt-3 border-t-2 border-gray-300 space-y-3">
-                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <div x-show="!readOnly" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                                 <div class="relative flex-1" @click.away="searchHermanoResults = []">
                                     <input type="text" x-model="searchHermanoQuery" @input.debounce.300ms="buscarHermano()"
                                            placeholder="Buscar hermano(a) por nombres y apellidos, apellidos y nombres o DNI..."
@@ -833,7 +885,7 @@
                                             <th class="p-2.5">DNI</th>
                                             <th class="p-2.5">Nombres y Apellidos</th>
                                             <th class="p-2.5">Grado / Nivel</th>
-                                            <th class="p-2.5 text-center w-12">Acción</th>
+                                            <th x-show="!readOnly" class="p-2.5 text-center w-12">Acción</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-gray-200">
@@ -842,7 +894,7 @@
                                                 <td class="p-2.5 font-mono font-black text-black" x-text="hermano.dni || 'S/D'"></td>
                                                 <td class="p-2.5 font-bold uppercase text-black" x-text="hermano.nombre"></td>
                                                 <td class="p-2.5 text-black font-semibold" x-text="hermano.grado || '—'"></td>
-                                                <td class="p-2.5 text-center">
+                                                <td x-show="!readOnly" class="p-2.5 text-center">
                                                     <button type="button" @click="eliminarHermano(index)" class="text-rose-600 hover:text-rose-900 font-black p-1" title="Quitar hermano">
                                                         <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
@@ -1412,7 +1464,7 @@
                         </div>
 
                         <!-- FORMULARIO RÁPIDO PARA AGREGAR PERSONA -->
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-3 rounded-xl border-2 border-gray-300">
+                        <div x-show="!readOnly" class="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-white p-3 rounded-xl border-2 border-gray-300">
                             <div class="sm:col-span-5">
                                 <label class="block text-[10px] font-black uppercase text-black mb-1">
                                     Nombres y Apellidos Completos <span class="text-rose-600 font-black">*</span>
@@ -1462,7 +1514,7 @@
                                         <th class="p-2.5">Nombres y Apellidos</th>
                                         <th class="p-2.5">Parentesco / Vínculo</th>
                                         <th class="p-2.5">DNI</th>
-                                        <th class="p-2.5 text-center w-24">Acción</th>
+                                        <th x-show="!readOnly" class="p-2.5 text-center w-24">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-200">
@@ -1504,7 +1556,7 @@
                                                 </td>
                                             </template>
 
-                                            <td class="p-2.5 text-center whitespace-nowrap">
+                                            <td x-show="!readOnly" class="p-2.5 text-center whitespace-nowrap">
                                                 <template x-if="editandoPersonaRecoge.idx !== idx">
                                                     <div class="inline-flex items-center justify-center gap-1">
                                                         <button type="button" @click="editarPersonaRecoge(idx)" class="text-indigo-600 hover:text-indigo-900 font-black p-1 rounded hover:bg-indigo-50 transition" title="Editar persona autorizada">
@@ -1551,7 +1603,7 @@
             </div>
 
             <!-- 9. CONFORMIDAD FINAL Y CIERRE -->
-            <div class="bg-black text-white rounded-2xl p-6 shadow-xl border-2 border-black">
+            <div class="bg-black text-white rounded-2xl p-6 shadow-xl border-2 border-black {{ !empty($readOnly) ? 'solo-lectura-dark' : '' }}">
                 <h3 class="text-sm font-black uppercase tracking-wider mb-4 flex items-center gap-2 border-b border-gray-700 pb-2">
                     <span class="w-6 h-6 rounded-lg bg-white text-black flex items-center justify-center text-xs font-black">8</span>
                     <span>Conformidad de Entrevista y Cierre</span>
@@ -1605,6 +1657,7 @@
                     </div>
                 </div>
 
+                @if(empty($readOnly))
                 <!-- BOTONES DE ACCIÓN FINAL -->
                 <div class="mt-6 pt-4 border-t border-gray-800 flex flex-wrap items-center justify-between gap-4">
                     <span class="text-xs text-gray-400 font-medium">
@@ -1624,7 +1677,9 @@
                         </button>
                     </div>
                 </div>
+                @endif
             </div>
+        @if(!empty($readOnly)) </fieldset> @endif
         </form>
 
         <!-- MODAL PARA AÑADIR HERMANO MANUALMENTE -->
@@ -1878,10 +1933,15 @@
         };
 
         return {
+            readOnly: Boolean(config.readOnly),
             init() {
                 window.entrevistaFormAnoLectivo = this.anoLectivo;
                 window.obtenerEntrevistaReturnUrl = () => this.obtenerUrlRetorno();
                 this.$watch('anoLectivo', val => { window.entrevistaFormAnoLectivo = val; });
+
+                if (this.readOnly) {
+                    return;
+                }
 
                 ['padreDni', 'padreNombres', 'padreTelefono', 'padreOcupacion', 'padreGradoEstudios', 'padreDomicilio'].forEach(campo => {
                     this.$watch(campo, () => {
@@ -2301,6 +2361,10 @@
             },
 
             initForm() {
+                if (this.readOnly) {
+                    this.sincronizarEstadoDerivadoInicial();
+                    return;
+                }
                 const restaurado = this.restaurarDesdeCacheLocal();
                 this.sincronizarEstadoDerivadoInicial();
 
@@ -2432,6 +2496,7 @@
             },
 
             setAutorizaRegresaSolo(val) {
+                if (this.readOnly) return;
                 this.respuestas.autoriza_regresa_solo = val;
                 this.sincronizarPersonasRecogen();
                 this.triggerAutosave();
@@ -2536,6 +2601,7 @@
             },
 
             cambiarNivel(nuevoNivel) {
+                if (this.readOnly) return;
                 this.nivel = nuevoNivel;
                 if (nuevoNivel === 'secundaria' && !this.gradoPostula.toLowerCase().includes('secundaria')) {
                     this.gradoPostula = config.defaultGradoSecundaria || '1ro Secundaria';
@@ -2546,6 +2612,7 @@
             },
 
             setSexo(sexo, autosave = true) {
+                if (this.readOnly && autosave) return;
                 this.estudianteSexo = sexo;
                 if (sexo === 'M') {
                     if (this.respuestas.norma_corte_cabello === 'No aplica') {
@@ -2562,6 +2629,7 @@
             },
 
             setTieneHermanos(val) {
+                if (this.readOnly) return;
                 this.respuestas.hermanos_en_ie = val;
                 if (val === 'No') {
                     this.hermanosDatos = [];
@@ -3058,6 +3126,7 @@
             },
 
             marcarConformidad(tipo) {
+                if (this.readOnly) return;
                 if (tipo === 'CONFORME') {
                     const faltantes = this.obtenerCamposFaltantes();
                     if (faltantes.length > 0) {
@@ -3094,6 +3163,7 @@
             },
 
             triggerAutosave() {
+                if (this.readOnly) return;
                 clearTimeout(this.debounceTimer);
                 clearTimeout(this.localCacheTimer);
                 if (this.isClosing) return;
@@ -3259,7 +3329,7 @@
             },
 
             async guardarProgresoAutomatico() {
-                if (this.isClosing) return;
+                if (this.readOnly || this.isClosing) return;
                 if (!this.puedeAutoguardar()) {
                     this.pendingAutosave = false;
                     this.hasUnsyncedLocalDraft = false;
@@ -3325,6 +3395,7 @@
             },
 
             async guardarProgresoManual() {
+                if (this.readOnly) return;
                 clearTimeout(this.debounceTimer);
                 clearTimeout(this.localCacheTimer);
                 this.guardarEnCacheLocal(false);
@@ -3393,6 +3464,7 @@
             },
 
             async registrarYCerrar() {
+                if (this.readOnly) return;
                 const faltantes = this.obtenerCamposFaltantes();
                 if (faltantes.length > 0) {
                     const listaHtml = '<ul style="text-align: left; font-size: 13px; line-height: 1.6; margin-top: 10px; max-height: 220px; overflow-y: auto; padding-left: 12px;">' +

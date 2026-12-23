@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\MensualidadController;
 use App\Http\Controllers\Admin\AnoLectivoController;
 use App\Http\Controllers\Admin\AnalyticsController;
 use App\Http\Controllers\Admin\AdmisionController;
+use App\Http\Controllers\AdmisionConsultaController;
 use App\Http\Controllers\Admin\DirectivoController;
 use App\Http\Controllers\Admin\PersonalApoyoController;
 use App\Http\Controllers\Admin\CredencialesController;
@@ -76,6 +77,8 @@ Route::middleware(['auth', 'role:admin,directivo', 'directivo.activo', 'password
         Route::get('/descargar-consolidado', [AdmisionController::class, 'descargarConsolidado'])->name('descargar_consolidado');
         Route::get('/reporte-sin-entrevista', [AdmisionController::class, 'descargarSinEntrevista'])->name('reporte_sin_entrevista');
         Route::get('/reporte-con-entrevista', [AdmisionController::class, 'descargarConEntrevista'])->name('reporte_con_entrevista');
+        Route::get('/consulta', [AdmisionConsultaController::class, 'index'])->name('consulta');
+        Route::get('/consulta/{entrevista}', [AdmisionConsultaController::class, 'show'])->whereNumber('entrevista')->name('consulta.ver');
 
         Route::middleware('entrevistador')->group(function () {
             Route::get('/entrevista/crear', [AdmisionController::class, 'create'])->name('create');

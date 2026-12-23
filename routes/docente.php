@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Docente\DashboardController;
 use App\Http\Controllers\Docente\NotasController;
 use App\Http\Controllers\Docente\AdmisionController;
+use App\Http\Controllers\AdmisionConsultaController;
 
 Route::middleware(['auth', 'role:docente,personal_apoyo', 'personal.activo', 'password.change'])->prefix('docente')->name('docente.')->group(function () {
 
@@ -33,6 +34,8 @@ Route::middleware(['auth', 'role:docente,personal_apoyo', 'personal.activo', 'pa
         Route::post('/entrevista/{entrevista}/cerrar', [AdmisionController::class, 'cerrarEntrevista'])->name('cerrar');
         Route::get('/plantilla', [AdmisionController::class, 'descargarPlantilla'])->name('plantilla');
         Route::post('/importar', [AdmisionController::class, 'importar'])->name('importar');
+        Route::get('/consulta', [AdmisionConsultaController::class, 'index'])->name('consulta');
+        Route::get('/consulta/{entrevista}', [AdmisionConsultaController::class, 'show'])->whereNumber('entrevista')->name('consulta.ver');
         Route::get('/{entrevista}', [AdmisionController::class, 'show'])->name('show');
     });
 
