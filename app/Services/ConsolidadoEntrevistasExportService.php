@@ -867,41 +867,44 @@ class ConsolidadoEntrevistasExportService
     }
 
     /**
-     * Hoja 4: BD Consolidada ([N] Alumnos) con 20 columnas completas.
+     * Hoja 4: BD Consolidada ([N] Alumnos) con 22 columnas completas (incluye Grado/Sección Actual y Grado al que Postula).
      */
     protected function construirHojaBDConsolidada($sheet, Collection $entrevistas, int $anoPostula): void
     {
         $totalAlumnos = $entrevistas->count();
+        $continuidadMap = app(EntrevistaImportService::class)->resolverContinuidadEntrevistas($entrevistas);
 
         // Anchos de columna
         $widths = [
             'A' => 6,   // N°
             'B' => 38,  // Apellidos y Nombres Estudiante
             'C' => 14,  // DNI Estudiante
-            'D' => 13,  // Fecha Nac.
-            'E' => 13,  // Vive con Ambos Padres
-            'F' => 26,  // Detalle Convivencia
-            'G' => 12,  // Bautizado
-            'H' => 13,  // Padece Enfermedad
-            'I' => 32,  // Detalle Enfermedad
-            'J' => 20,  // Procedencia
-            'K' => 36,  // Localidad / Domicilio
-            'L' => 13,  // Padres Casados
-            'M' => 16,  // Estado Conyugal
-            'N' => 28,  // Grado Instrucción Padre
-            'O' => 28,  // Ocupación Padre (Unificada)
-            'P' => 28,  // Grado Instrucción Madre
-            'Q' => 28,  // Ocupación Madre (Unificada)
-            'R' => 15,  // Teléfono Padre
-            'S' => 15,  // Teléfono Madre
-            'T' => 34,  // Archivo Origen
+            'D' => 24,  // Grado y Sección Actual
+            'E' => 22,  // Grado al que Postula
+            'F' => 13,  // Fecha Nac.
+            'G' => 13,  // Vive con Ambos Padres
+            'H' => 26,  // Detalle Convivencia
+            'I' => 12,  // Bautizado
+            'J' => 13,  // Padece Enfermedad
+            'K' => 32,  // Detalle Enfermedad
+            'L' => 20,  // Procedencia
+            'M' => 36,  // Localidad / Domicilio
+            'N' => 13,  // Padres Casados
+            'O' => 16,  // Estado Conyugal
+            'P' => 28,  // Grado Instrucción Padre
+            'Q' => 28,  // Ocupación Padre (Unificada)
+            'R' => 28,  // Grado Instrucción Madre
+            'S' => 28,  // Ocupación Madre (Unificada)
+            'T' => 15,  // Teléfono Padre
+            'U' => 15,  // Teléfono Madre
+            'V' => 34,  // Archivo Origen
         ];
         foreach ($widths as $col => $w) {
             $sheet->getColumnDimension($col)->setWidth($w);
         }
 
         // Título
-        $sheet->mergeCells('A1:T1');
+        $sheet->mergeCells('A1:V1');
         $sheet->setCellValue('A1', "BASE DE DATOS CONSOLIDADA DE ENTREVISTAS DE MATRÍCULA {$anoPostula} ({$totalAlumnos} ESTUDIANTES)");
         $sheet->getStyle('A1')->getFont()->setSize(12)->setBold(true)->getColor()->setARGB(self::COLOR_NAVY_DARK);
         $sheet->getRowDimension(1)->setRowHeight(25);
@@ -911,23 +914,25 @@ class ConsolidadoEntrevistasExportService
             'A3' => 'N°',
             'B3' => 'Apellidos y Nombres Estudiante',
             'C3' => 'DNI Estudiante',
-            'D3' => 'Fecha Nac.',
-            'E3' => 'Vive con Ambos Padres',
-            'F3' => 'Detalle Convivencia',
-            'G3' => 'Bautizado',
-            'H3' => 'Padece Enfermedad',
-            'I3' => 'Detalle Enfermedad',
-            'J3' => 'Procedencia',
-            'K3' => 'Localidad / Domicilio',
-            'L3' => 'Padres Casados',
-            'M3' => 'Estado Conyugal',
-            'N3' => 'Grado Instrucción Padre',
-            'O3' => 'Ocupación Padre (Unificada)',
-            'P3' => 'Grado Instrucción Madre',
-            'Q3' => 'Ocupación Madre (Unificada)',
-            'R3' => 'Teléfono Padre',
-            'S3' => 'Teléfono Madre',
-            'T3' => 'Archivo Origen',
+            'D3' => 'Grado y Sección Actual',
+            'E3' => 'Grado al que Postula',
+            'F3' => 'Fecha Nac.',
+            'G3' => 'Vive con Ambos Padres',
+            'H3' => 'Detalle Convivencia',
+            'I3' => 'Bautizado',
+            'J3' => 'Padece Enfermedad',
+            'K3' => 'Detalle Enfermedad',
+            'L3' => 'Procedencia',
+            'M3' => 'Localidad / Domicilio',
+            'N3' => 'Padres Casados',
+            'O3' => 'Estado Conyugal',
+            'P3' => 'Grado Instrucción Padre',
+            'Q3' => 'Ocupación Padre (Unificada)',
+            'R3' => 'Grado Instrucción Madre',
+            'S3' => 'Ocupación Madre (Unificada)',
+            'T3' => 'Teléfono Padre',
+            'U3' => 'Teléfono Madre',
+            'V3' => 'Archivo Origen',
         ];
         $this->aplicarCabeceraTabla($sheet, $cabecera);
 
@@ -946,53 +951,67 @@ class ConsolidadoEntrevistasExportService
                 $domicilio = $geo['caserio_detallado'] . (!empty($domicilio) && $domicilio !== '-' ? " - {$domicilio}" : "");
             }
 
+            $cont = $continuidadMap[$e->id] ?? null;
+            $gradoSeccionActual = $cont
+                ? trim("{$cont['origen_grado']} {$cont['origen_seccion']}")
+                : 'Nuevo / Externo';
+            $gradoPostulaNormalizado = EntrevistaImportService::normalizarGradoPostula($e->grado_postula, $e->nivel);
+
             $sheet->setCellValue("A{$r}", $idx + 1);
             $sheet->setCellValue("B{$r}", $e->nombre_completo_estudiante);
             $sheet->setCellValueExplicit("C{$r}", $e->estudiante_dni, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValue("D{$r}", $e->estudiante_fecha_nacimiento ? $e->estudiante_fecha_nacimiento->format('Y-m-d') : '-');
-            $sheet->setCellValue("E{$r}", $conv['ambos']);
-            $sheet->setCellValue("F{$r}", $conv['detalle']);
-            $sheet->setCellValue("G{$r}", $baut);
-            $sheet->setCellValue("H{$r}", $salud['padece']);
-            $sheet->setCellValue("I{$r}", $salud['diagnostico']);
-            $sheet->setCellValue("J{$r}", $geo['zona']);
-            $sheet->setCellValue("K{$r}", $domicilio);
-            $sheet->setCellValue("L{$r}", $cony['casados']);
-            $sheet->setCellValue("M{$r}", $cony['estado']);
-            $sheet->setCellValue("N{$r}", self::normalizarGradoInstruccion($e->padre_grado_estudios));
-            $sheet->setCellValue("O{$r}", self::normalizarOcupacion($e->padre_ocupacion));
-            $sheet->setCellValue("P{$r}", self::normalizarGradoInstruccion($e->madre_grado_estudios));
-            $sheet->setCellValue("Q{$r}", self::normalizarOcupacion($e->madre_ocupacion));
-            $sheet->setCellValueExplicit("R{$r}", (string)($e->padre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("S{$r}", (string)($e->madre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValue("T{$r}", $e->archivo_excel_origen ?: '-');
+            $sheet->setCellValue("D{$r}", $gradoSeccionActual);
+            $sheet->setCellValue("E{$r}", $gradoPostulaNormalizado);
+            $sheet->setCellValue("F{$r}", $e->estudiante_fecha_nacimiento ? $e->estudiante_fecha_nacimiento->format('Y-m-d') : '-');
+            $sheet->setCellValue("G{$r}", $conv['ambos']);
+            $sheet->setCellValue("H{$r}", $conv['detalle']);
+            $sheet->setCellValue("I{$r}", $baut);
+            $sheet->setCellValue("J{$r}", $salud['padece']);
+            $sheet->setCellValue("K{$r}", $salud['diagnostico']);
+            $sheet->setCellValue("L{$r}", $geo['zona']);
+            $sheet->setCellValue("M{$r}", $domicilio);
+            $sheet->setCellValue("N{$r}", $cony['casados']);
+            $sheet->setCellValue("O{$r}", $cony['estado']);
+            $sheet->setCellValue("P{$r}", self::normalizarGradoInstruccion($e->padre_grado_estudios));
+            $sheet->setCellValue("Q{$r}", self::normalizarOcupacion($e->padre_ocupacion));
+            $sheet->setCellValue("R{$r}", self::normalizarGradoInstruccion($e->madre_grado_estudios));
+            $sheet->setCellValue("S{$r}", self::normalizarOcupacion($e->madre_ocupacion));
+            $sheet->setCellValueExplicit("T{$r}", (string)($e->padre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("U{$r}", (string)($e->madre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue("V{$r}", $e->archivo_excel_origen ?: '-');
 
             $isZebra = ($idx % 2 === 1);
-            $this->estilarFilaDatos($sheet, "A{$r}:T{$r}", [
+            $this->estilarFilaDatos($sheet, "A{$r}:V{$r}", [
                 "A{$r}" => Alignment::HORIZONTAL_CENTER,
                 "B{$r}" => Alignment::HORIZONTAL_LEFT,
                 "C{$r}" => Alignment::HORIZONTAL_CENTER,
                 "D{$r}" => Alignment::HORIZONTAL_CENTER,
                 "E{$r}" => Alignment::HORIZONTAL_CENTER,
-                "F{$r}" => Alignment::HORIZONTAL_LEFT,
+                "F{$r}" => Alignment::HORIZONTAL_CENTER,
                 "G{$r}" => Alignment::HORIZONTAL_CENTER,
-                "H{$r}" => Alignment::HORIZONTAL_CENTER,
-                "I{$r}" => Alignment::HORIZONTAL_LEFT,
-                "J{$r}" => Alignment::HORIZONTAL_LEFT,
+                "H{$r}" => Alignment::HORIZONTAL_LEFT,
+                "I{$r}" => Alignment::HORIZONTAL_CENTER,
+                "J{$r}" => Alignment::HORIZONTAL_CENTER,
                 "K{$r}" => Alignment::HORIZONTAL_LEFT,
-                "L{$r}" => Alignment::HORIZONTAL_CENTER,
+                "L{$r}" => Alignment::HORIZONTAL_LEFT,
                 "M{$r}" => Alignment::HORIZONTAL_LEFT,
-                "N{$r}" => Alignment::HORIZONTAL_LEFT,
+                "N{$r}" => Alignment::HORIZONTAL_CENTER,
                 "O{$r}" => Alignment::HORIZONTAL_LEFT,
                 "P{$r}" => Alignment::HORIZONTAL_LEFT,
                 "Q{$r}" => Alignment::HORIZONTAL_LEFT,
-                "R{$r}" => Alignment::HORIZONTAL_CENTER,
-                "S{$r}" => Alignment::HORIZONTAL_CENTER,
-                "T{$r}" => Alignment::HORIZONTAL_LEFT,
+                "R{$r}" => Alignment::HORIZONTAL_LEFT,
+                "S{$r}" => Alignment::HORIZONTAL_LEFT,
+                "T{$r}" => Alignment::HORIZONTAL_CENTER,
+                "U{$r}" => Alignment::HORIZONTAL_CENTER,
+                "V{$r}" => Alignment::HORIZONTAL_LEFT,
             ], $isZebra);
 
             $r++;
         }
+
+        $lastDataRow = max(3, $r - 1);
+        $sheet->setAutoFilter("A3:V{$lastDataRow}");
+        $sheet->freezePane('A4');
     }
 
     // ==========================================
