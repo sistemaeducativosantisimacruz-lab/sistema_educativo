@@ -867,7 +867,7 @@ class ConsolidadoEntrevistasExportService
     }
 
     /**
-     * Hoja 4: BD Consolidada ([N] Alumnos) con 22 columnas completas (incluye Grado/Sección Actual y Grado al que Postula).
+     * Hoja 4: BD Consolidada ([N] Alumnos) con 24 columnas completas (incluye Grado/Sección Actual, Grado al que Postula y Hermanos).
      */
     protected function construirHojaBDConsolidada($sheet, Collection $entrevistas, int $anoPostula): void
     {
@@ -884,27 +884,29 @@ class ConsolidadoEntrevistasExportService
             'F' => 13,  // Fecha Nac.
             'G' => 13,  // Vive con Ambos Padres
             'H' => 26,  // Detalle Convivencia
-            'I' => 12,  // Bautizado
-            'J' => 13,  // Padece Enfermedad
-            'K' => 32,  // Detalle Enfermedad
-            'L' => 20,  // Procedencia
-            'M' => 36,  // Localidad / Domicilio
-            'N' => 13,  // Padres Casados
-            'O' => 16,  // Estado Conyugal
-            'P' => 28,  // Grado Instrucción Padre
-            'Q' => 28,  // Ocupación Padre (Unificada)
-            'R' => 28,  // Grado Instrucción Madre
-            'S' => 28,  // Ocupación Madre (Unificada)
-            'T' => 15,  // Teléfono Padre
-            'U' => 15,  // Teléfono Madre
-            'V' => 34,  // Archivo Origen
+            'I' => 13,  // N° Hermanos
+            'J' => 16,  // Hermanos en la IE
+            'K' => 12,  // Bautizado
+            'L' => 13,  // Padece Enfermedad
+            'M' => 32,  // Detalle Enfermedad
+            'N' => 20,  // Procedencia
+            'O' => 36,  // Localidad / Domicilio
+            'P' => 13,  // Padres Casados
+            'Q' => 16,  // Estado Conyugal
+            'R' => 28,  // Grado Instrucción Padre
+            'S' => 28,  // Ocupación Padre (Unificada)
+            'T' => 28,  // Grado Instrucción Madre
+            'U' => 28,  // Ocupación Madre (Unificada)
+            'V' => 15,  // Teléfono Padre
+            'W' => 15,  // Teléfono Madre
+            'X' => 34,  // Archivo Origen
         ];
         foreach ($widths as $col => $w) {
             $sheet->getColumnDimension($col)->setWidth($w);
         }
 
         // Título
-        $sheet->mergeCells('A1:V1');
+        $sheet->mergeCells('A1:X1');
         $sheet->setCellValue('A1', "BASE DE DATOS CONSOLIDADA DE ENTREVISTAS DE MATRÍCULA {$anoPostula} ({$totalAlumnos} ESTUDIANTES)");
         $sheet->getStyle('A1')->getFont()->setSize(12)->setBold(true)->getColor()->setARGB(self::COLOR_NAVY_DARK);
         $sheet->getRowDimension(1)->setRowHeight(25);
@@ -919,20 +921,22 @@ class ConsolidadoEntrevistasExportService
             'F3' => 'Fecha Nac.',
             'G3' => 'Vive con Ambos Padres',
             'H3' => 'Detalle Convivencia',
-            'I3' => 'Bautizado',
-            'J3' => 'Padece Enfermedad',
-            'K3' => 'Detalle Enfermedad',
-            'L3' => 'Procedencia',
-            'M3' => 'Localidad / Domicilio',
-            'N3' => 'Padres Casados',
-            'O3' => 'Estado Conyugal',
-            'P3' => 'Grado Instrucción Padre',
-            'Q3' => 'Ocupación Padre (Unificada)',
-            'R3' => 'Grado Instrucción Madre',
-            'S3' => 'Ocupación Madre (Unificada)',
-            'T3' => 'Teléfono Padre',
-            'U3' => 'Teléfono Madre',
-            'V3' => 'Archivo Origen',
+            'I3' => 'N° Hermanos',
+            'J3' => 'Hermanos en la IE',
+            'K3' => 'Bautizado',
+            'L3' => 'Padece Enfermedad',
+            'M3' => 'Detalle Enfermedad',
+            'N3' => 'Procedencia',
+            'O3' => 'Localidad / Domicilio',
+            'P3' => 'Padres Casados',
+            'Q3' => 'Estado Conyugal',
+            'R3' => 'Grado Instrucción Padre',
+            'S3' => 'Ocupación Padre (Unificada)',
+            'T3' => 'Grado Instrucción Madre',
+            'U3' => 'Ocupación Madre (Unificada)',
+            'V3' => 'Teléfono Padre',
+            'W3' => 'Teléfono Madre',
+            'X3' => 'Archivo Origen',
         ];
         $this->aplicarCabeceraTabla($sheet, $cabecera);
 
@@ -945,6 +949,10 @@ class ConsolidadoEntrevistasExportService
             $cony = self::clasificarEstadoConyugal($e);
 
             $q = is_array($e->respuestas_cuestionario) ? $e->respuestas_cuestionario : [];
+            $hermanosDatos = is_array($e->hermanos_datos) ? $e->hermanos_datos : [];
+
+            $cantHermanosIE = self::contarHermanosEnIE($hermanosDatos, $q);
+            $numHermanosTotal = self::contarHermanosTotal($q, $cantHermanosIE);
 
             $domicilio = $e->padre_domicilio ?: ($e->madre_domicilio ?: ($q['domicilio'] ?? '-'));
             if ($geo['es_rural'] && !empty($geo['caserio_detallado'])) {
@@ -965,23 +973,25 @@ class ConsolidadoEntrevistasExportService
             $sheet->setCellValue("F{$r}", $e->estudiante_fecha_nacimiento ? $e->estudiante_fecha_nacimiento->format('Y-m-d') : '-');
             $sheet->setCellValue("G{$r}", $conv['ambos']);
             $sheet->setCellValue("H{$r}", $conv['detalle']);
-            $sheet->setCellValue("I{$r}", $baut);
-            $sheet->setCellValue("J{$r}", $salud['padece']);
-            $sheet->setCellValue("K{$r}", $salud['diagnostico']);
-            $sheet->setCellValue("L{$r}", $geo['zona']);
-            $sheet->setCellValue("M{$r}", $domicilio);
-            $sheet->setCellValue("N{$r}", $cony['casados']);
-            $sheet->setCellValue("O{$r}", $cony['estado']);
-            $sheet->setCellValue("P{$r}", self::normalizarGradoInstruccion($e->padre_grado_estudios));
-            $sheet->setCellValue("Q{$r}", self::normalizarOcupacion($e->padre_ocupacion));
-            $sheet->setCellValue("R{$r}", self::normalizarGradoInstruccion($e->madre_grado_estudios));
-            $sheet->setCellValue("S{$r}", self::normalizarOcupacion($e->madre_ocupacion));
-            $sheet->setCellValueExplicit("T{$r}", (string)($e->padre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValueExplicit("U{$r}", (string)($e->madre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $sheet->setCellValue("V{$r}", $e->archivo_excel_origen ?: '-');
+            $sheet->setCellValue("I{$r}", $numHermanosTotal);
+            $sheet->setCellValue("J{$r}", $cantHermanosIE);
+            $sheet->setCellValue("K{$r}", $baut);
+            $sheet->setCellValue("L{$r}", $salud['padece']);
+            $sheet->setCellValue("M{$r}", $salud['diagnostico']);
+            $sheet->setCellValue("N{$r}", $geo['zona']);
+            $sheet->setCellValue("O{$r}", $domicilio);
+            $sheet->setCellValue("P{$r}", $cony['casados']);
+            $sheet->setCellValue("Q{$r}", $cony['estado']);
+            $sheet->setCellValue("R{$r}", self::normalizarGradoInstruccion($e->padre_grado_estudios));
+            $sheet->setCellValue("S{$r}", self::normalizarOcupacion($e->padre_ocupacion));
+            $sheet->setCellValue("T{$r}", self::normalizarGradoInstruccion($e->madre_grado_estudios));
+            $sheet->setCellValue("U{$r}", self::normalizarOcupacion($e->madre_ocupacion));
+            $sheet->setCellValueExplicit("V{$r}", (string)($e->padre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("W{$r}", (string)($e->madre_telefono ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue("X{$r}", $e->archivo_excel_origen ?: '-');
 
             $isZebra = ($idx % 2 === 1);
-            $this->estilarFilaDatos($sheet, "A{$r}:V{$r}", [
+            $this->estilarFilaDatos($sheet, "A{$r}:X{$r}", [
                 "A{$r}" => Alignment::HORIZONTAL_CENTER,
                 "B{$r}" => Alignment::HORIZONTAL_LEFT,
                 "C{$r}" => Alignment::HORIZONTAL_CENTER,
@@ -992,26 +1002,62 @@ class ConsolidadoEntrevistasExportService
                 "H{$r}" => Alignment::HORIZONTAL_LEFT,
                 "I{$r}" => Alignment::HORIZONTAL_CENTER,
                 "J{$r}" => Alignment::HORIZONTAL_CENTER,
-                "K{$r}" => Alignment::HORIZONTAL_LEFT,
-                "L{$r}" => Alignment::HORIZONTAL_LEFT,
+                "K{$r}" => Alignment::HORIZONTAL_CENTER,
+                "L{$r}" => Alignment::HORIZONTAL_CENTER,
                 "M{$r}" => Alignment::HORIZONTAL_LEFT,
-                "N{$r}" => Alignment::HORIZONTAL_CENTER,
+                "N{$r}" => Alignment::HORIZONTAL_LEFT,
                 "O{$r}" => Alignment::HORIZONTAL_LEFT,
-                "P{$r}" => Alignment::HORIZONTAL_LEFT,
+                "P{$r}" => Alignment::HORIZONTAL_CENTER,
                 "Q{$r}" => Alignment::HORIZONTAL_LEFT,
                 "R{$r}" => Alignment::HORIZONTAL_LEFT,
                 "S{$r}" => Alignment::HORIZONTAL_LEFT,
-                "T{$r}" => Alignment::HORIZONTAL_CENTER,
-                "U{$r}" => Alignment::HORIZONTAL_CENTER,
-                "V{$r}" => Alignment::HORIZONTAL_LEFT,
+                "T{$r}" => Alignment::HORIZONTAL_LEFT,
+                "U{$r}" => Alignment::HORIZONTAL_LEFT,
+                "V{$r}" => Alignment::HORIZONTAL_CENTER,
+                "W{$r}" => Alignment::HORIZONTAL_CENTER,
+                "X{$r}" => Alignment::HORIZONTAL_LEFT,
             ], $isZebra);
+
+            $sheet->getStyle("I{$r}:J{$r}")->getNumberFormat()->setFormatCode('0');
 
             $r++;
         }
 
         $lastDataRow = max(3, $r - 1);
-        $sheet->setAutoFilter("A3:V{$lastDataRow}");
+        $sheet->setAutoFilter("A3:X{$lastDataRow}");
         $sheet->freezePane('A4');
+    }
+
+    private static function contarHermanosEnIE(array $hermanosDatos, array $cuestionario): int
+    {
+        if (!empty($hermanosDatos)) {
+            return count($hermanosDatos);
+        }
+
+        $cantRaw = $cuestionario['hermanos_en_ie_cantidad'] ?? null;
+        if ($cantRaw !== null && trim((string) $cantRaw) !== '' && is_numeric(trim((string) $cantRaw))) {
+            return max(0, (int) trim((string) $cantRaw));
+        }
+
+        $nombresRaw = trim((string) ($cuestionario['hermanos_en_ie_nombres'] ?? ''));
+        if ($nombresRaw !== '' && !in_array(mb_strtolower($nombresRaw, 'UTF-8'), ['no aplica', 'ninguno', 'no', '-'], true)) {
+            $partes = array_filter(array_map('trim', explode(';', $nombresRaw)));
+            if (!empty($partes)) {
+                return count($partes);
+            }
+        }
+
+        return 0;
+    }
+
+    private static function contarHermanosTotal(array $cuestionario, int $cantHermanosIE): int
+    {
+        $raw = $cuestionario['num_hermanos'] ?? null;
+        if ($raw !== null && trim((string) $raw) !== '' && is_numeric(trim((string) $raw))) {
+            return max(0, (int) trim((string) $raw));
+        }
+
+        return max(0, $cantHermanosIE);
     }
 
     // ==========================================
